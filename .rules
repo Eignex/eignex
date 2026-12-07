@@ -1,7 +1,7 @@
 # eignex working notes
 
 Ktor HTTP server for statistics, constrained decisions and learning from outcomes, built on
-the [Combo](https://github.com/Eignex/combo) library. API reference: [README](README.md).
+the [Combo](https://github.com/Eignex/combo) library. API reference: [docs/api.md](docs/api.md).
 
 ## Dependencies
 
@@ -36,7 +36,7 @@ PR as green and fix failures in follow-up commits.
 
 - Prefer clear naming and types over comments. Comments explain *why* and never restate the
   code. Never narrate changes, avoid "now/no longer/previously", and don't cite issues.
-- Keep README.md in step with the API: every route, field and error code is documented there.
+- Keep docs/api.md in step with the API: every route, field and error code is documented there.
 - Don't edit anything under `.github/` unless asked directly.
 - Single-line conventional commits, no scope, no body/trailers:
   `feat: `, `fix: `, `chore: `, `refactor: `, `docs: `, `test: `.
