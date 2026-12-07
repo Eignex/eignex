@@ -38,7 +38,7 @@ PR as green and fix failures in follow-up commits.
   code. Never narrate changes, avoid "now/no longer/previously", and don't cite issues.
 - Keep README.md in step with the API: every route, field and error code is documented there.
 - Don't edit anything under `.github/` unless asked directly.
-- Single-line conventional commits with a scope, no body/trailers:
-  `feat(scope): `, `fix(scope): `, `chore(scope): `, `refactor(scope): `, `docs(scope): `, `test(scope): `.
+- Single-line conventional commits, no scope, no body/trailers:
+  `feat: `, `fix: `, `chore: `, `refactor: `, `docs: `, `test: `.
 - PR body: follow `.github/pull_request_template.md`. Issues are optional; put `Closes #NN`
   on its own line at the top only when the session was created to close that issue.
