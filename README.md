@@ -10,6 +10,9 @@
 
 # Eignex
 
+[![Build](https://github.com/eignex/eignex/actions/workflows/build.yml/badge.svg)](https://github.com/eignex/eignex/actions/workflows/build.yml)
+[![License](https://img.shields.io/github/license/eignex/eignex)](https://github.com/eignex/eignex/blob/main/LICENSE)
+
 An API-only Ktor application for statistics, constrained decisions, and learning
 from outcomes. Everything lives under `/v1/models`. Clients describe their model
 and use its capabilities; they do not select a library or an engine.
@@ -54,6 +57,16 @@ report their outcomes to learn better decisions over time.
 
 `./gradlew installDist` creates `build/install/eignex-server`; its launcher also
 needs JDK 25.
+
+## Docker
+
+```sh
+docker build -t eignex .
+docker run --rm -p 8080:8080 eignex
+```
+
+The image listens on `0.0.0.0:8080` and runs as an unprivileged user. Override the
+port with `-e EIGNEX_SERVER_PORT=...`. `GET /health` reports process health.
 
 ## Development
 
