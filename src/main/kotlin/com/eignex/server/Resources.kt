@@ -38,6 +38,7 @@ import com.eignex.klause.solver.result.QuadraticOptimizationResult
 import com.eignex.klause.util.ExecutionControl
 import com.eignex.kumulant.core.SeriesStat
 import io.ktor.http.HttpStatusCode
+import java.util.UUID
 import kotlinx.serialization.json.*
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -307,7 +308,7 @@ internal class ServerState(
             ModelResource(definition)
         }
 
-    suspend fun delete(id: String) = models.delete(id) { storage.delete(id) }
+    suspend fun delete(id: UUID) = models.delete(id) { storage.delete(id) }
 
     override fun close() {
         models.close()
