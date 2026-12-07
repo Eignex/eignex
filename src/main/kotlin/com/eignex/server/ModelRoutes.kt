@@ -14,7 +14,7 @@ internal fun Route.modelRoutes(state: ServerState) {
         get { call.respond(state.models.list().map { mapOf("id" to it.id) }) }
         post {
             val definition = call.receive<ModelDefinition>()
-            val info = state.models.create { ModelResource(definition) }
+            val info = state.create(definition)
             call.response.headers.append(HttpHeaders.Location, "/v1/models/${info.id}")
             call.respond(HttpStatusCode.Created, mapOf("id" to info.id))
         }
@@ -49,7 +49,7 @@ internal fun Route.modelRoutes(state: ServerState) {
             call.respond(state.models.access(call.resourceId()) { model, _ -> model.cancel(proposal) })
         }
         delete("/{id}") {
-            state.models.delete(call.resourceId())
+            state.delete(call.resourceId())
             call.respond(HttpStatusCode.NoContent)
         }
     }

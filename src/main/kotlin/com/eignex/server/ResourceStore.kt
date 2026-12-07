@@ -89,26 +89,47 @@ internal class ResourceStore<T : ManagedResource>(
 
     private val lock = Any()
     private val entries = linkedMapOf<String, Entry<T>>()
+    private var reserved = 0
     private var closed = false
 
-    suspend fun create(timeoutMillis: Long = 30_000, factory: (OperationControl) -> T): ResourceInfo =
-        runner.run(timeoutMillis) { control ->
-            synchronized(lock) { if (closed || entries.size >= capacity) capacityExceeded() }
-            val resource = factory(control)
-            var registered = false
+    suspend fun create(
+        timeoutMillis: Long = 30_000,
+        persist: (String) -> Unit = {},
+        factory: (OperationControl) -> T,
+    ): ResourceInfo = runner.run(timeoutMillis) { control ->
+        synchronized(lock) { if (closed || entries.size + reserved >= capacity) capacityExceeded() }
+        val resource = factory(control)
+        var registered = false
+        try {
+            control.checkpoint()
+            val id = UUID.randomUUID().toString()
+            synchronized(lock) {
+                if (closed || entries.size + reserved >= capacity) capacityExceeded()
+                reserved++
+            }
             try {
-                control.checkpoint()
+                persist(id)
                 synchronized(lock) {
-                    if (closed || entries.size >= capacity) capacityExceeded()
-                    val id = UUID.randomUUID().toString()
+                    if (closed) capacityExceeded()
                     entries[id] = Entry(id, resource)
                     registered = true
                     ResourceInfo(id, resource.type)
                 }
             } finally {
-                if (!registered) resource.close()
+                synchronized(lock) { reserved-- }
             }
+        } finally {
+            if (!registered) resource.close()
         }
+    }
+
+    /** Register a resource rebuilt from storage under its stored identifier. */
+    fun restore(id: String, resource: T) {
+        synchronized(lock) {
+            check(!closed && id !in entries) { "cannot restore resource $id" }
+            entries[id] = Entry(id, resource)
+        }
+    }
 
     fun list(): List<ResourceInfo> = synchronized(lock) {
         entries.values.map { ResourceInfo(it.id, it.resource.type) }
@@ -129,12 +150,13 @@ internal class ResourceStore<T : ManagedResource>(
         }
     }
 
-    suspend fun delete(id: String) {
+    suspend fun delete(id: String, forget: () -> Unit = {}) {
         val entry = synchronized(lock) { entries[id] ?: notFound() }
         runner.run { _ ->
             entry.mutex.withLock {
                 try {
                     if (entry.retired) notFound()
+                    forget()
                     synchronized(lock) {
                         entry.retired = true
                         entries.remove(id)
