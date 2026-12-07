@@ -1,0 +1,44 @@
+# eignex working notes
+
+Ktor HTTP server for statistics, constrained decisions and learning from outcomes, built on
+the [Combo](https://github.com/Eignex/combo) library. API reference: [README](README.md).
+
+## Dependencies
+
+- Combo comes from a timestamped snapshot: `comboPin` in `build.gradle.kts`. The KMP root
+  redirects to the mutable `combo-jvm` snapshot, so the strict `combo-jvm` constraint must
+  carry the same pin. Bump both together after a Combo change lands and its snapshot is published.
+- Combo's snapshot metadata pins Klause, Kumulant, Koblas and Skema. Don't declare or pin them here.
+- `-Pcombo.local` (or `-Pcombo.local=<path>`) builds against a sibling Combo checkout for
+  changes that span both repositories. Land the Combo change first, then bump the pin here.
+
+## Server scope
+
+- The wire contract is Combo's `ModelDefinition`, Klause's `ProblemJson` and Kumulant's
+  canonical JSON. Don't add server-side DTOs that duplicate them; change the library instead.
+- The server stays API-only: no UI, no bundled clients.
+- Configuration comes from environment variables (`EIGNEX_SERVER_HOST`, `EIGNEX_SERVER_PORT`).
+
+## PR validation
+
+Run `./gradlew check`. GitHub CI also builds the Docker image; run `docker build .` locally
+when touching `Dockerfile`, `.dockerignore` or the Gradle setup. Check CI before reporting a
+PR as green and fix failures in follow-up commits.
+
+## Tests
+
+- Route tests use Ktor's `testApplication`; no real sockets or network access.
+- Test names within backticks, plain ascii, describing the behavior under test.
+- One observable behavior per test; assert behavior, not implementation.
+- Mirror existing tests' layout and assertion style, and reuse existing helpers.
+
+## Style
+
+- Prefer clear naming and types over comments. Comments explain *why* and never restate the
+  code. Never narrate changes, avoid "now/no longer/previously", and don't cite issues.
+- Keep README.md in step with the API: every route, field and error code is documented there.
+- Don't edit anything under `.github/` unless asked directly.
+- Single-line conventional commits with a scope, no body/trailers:
+  `feat(scope): `, `fix(scope): `, `chore(scope): `, `refactor(scope): `, `docs(scope): `, `test(scope): `.
+- PR body: follow `.github/pull_request_template.md`. Issues are optional; put `Closes #NN`
+  on its own line at the top only when the session was created to close that issue.
