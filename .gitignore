@@ -1,0 +1,56 @@
+# Gradle
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+# IntelliJ IDEA
+.idea/
+*.iml
+*.ipr
+*.iws
+out/
+
+# Kotlin
+.kotlin/
+*.class
+
+# Eclipse
+.project
+.classpath
+.settings/
+bin/
+
+# VS Code
+.vscode/
+
+# macOS
+.DS_Store
+
+# Windows
+Thumbs.db
+
+# Log files
+*.log
+
+# Temporary files
+*.tmp
+*.bak
+*.swp
+*~
+
+# Agent harnesses
+# Local state only: transcripts, caches, per-user settings, and the scratch git
+# worktrees agents create inside the repo. Force-add if a config here is meant to be shared.
+.claude/
+.codex/
+.cursor/
+.windsurf/
+.continue/
+.gemini/
+.opencode/
+.serena/
+.specstory/
+.aider*
+*.local.md

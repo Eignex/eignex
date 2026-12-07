@@ -1,6 +1,6 @@
 plugins {
-    kotlin("jvm")
-    kotlin("plugin.serialization")
+    kotlin("jvm") version "2.4.21"
+    kotlin("plugin.serialization") version "2.4.21"
     application
 }
 
@@ -15,8 +15,15 @@ kotlin { jvmToolchain(25) }
 
 val ktorVersion = "3.6.0"
 
+// Combo's snapshot metadata pins its numerical dependencies. Its timestamped KMP root
+// redirects to the mutable JVM snapshot, so pin that platform module to the same build.
+val comboPin = "0.0.1-20261117.022736-23"
+
 dependencies {
-    implementation(project(":combo"))
+    implementation("com.eignex:combo:$comboPin")
+    constraints {
+        implementation("com.eignex:combo-jvm:$comboPin") { version { strictly(comboPin) } }
+    }
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
     implementation("io.ktor:ktor-server-cio:$ktorVersion")
     implementation("io.ktor:ktor-server-content-negotiation:$ktorVersion")
@@ -35,6 +42,10 @@ application {
     applicationName = "eignex-server"
     mainClass.set("com.eignex.server.ApplicationKt")
     applicationDefaultJvmArgs = numericalJvmArgs
+}
+
+configurations.configureEach {
+    resolutionStrategy.cacheChangingModulesFor(0, "seconds")
 }
 
 tasks.test {

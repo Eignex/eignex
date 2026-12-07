@@ -1,15 +1,65 @@
-# Eignex Server
+<p align="center">
+  <a href="https://eignex.com/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Eignex/.github/refs/heads/main/profile/banner-white.svg">
+      <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/Eignex/.github/refs/heads/main/profile/banner.svg">
+      <img alt="Eignex" src="https://raw.githubusercontent.com/Eignex/.github/refs/heads/main/profile/banner.svg" style="max-width: 100%; width: 22em;">
+    </picture>
+  </a>
+</p>
+
+# Eignex
 
 An API-only Ktor application for statistics, constrained decisions, and learning
 from outcomes. Everything lives under `/v1/models`. Clients describe their model
 and use its capabilities; they do not select a library or an engine.
 
-The `:server` application and `:combo` library are separate Gradle modules in the
-same repository. Start the server with `./gradlew :server:run`.
+The server is built on the [Combo](https://github.com/Eignex/combo) library, which
+uses [Klause](https://github.com/Eignex/klause) for constraints and
+[Kumulant](https://github.com/Eignex/kumulant) for streaming statistics and models.
+
+## Quick start
+
+Start the server with `./gradlew run`. Gradle provisions JDK 25 automatically.
 The default address is `127.0.0.1:8080`; configure it with `EIGNEX_SERVER_HOST` and
-`EIGNEX_SERVER_PORT`. Gradle provisions JDK 25 automatically.
-`./gradlew :server:installDist` creates `server/build/install/eignex-server`;
-its launcher also needs JDK 25.
+`EIGNEX_SERVER_PORT`.
+
+Create a model that minimizes worker count while meeting the current load:
+
+```sh
+curl -sS http://127.0.0.1:8080/v1/models \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "space": {
+      "variables": {"workers": {"int": [1, 8]}},
+      "context": {"load": {"int": [1, 8]}},
+      "constraints": {
+        "capacity": {"ge": [{"ref": "workers"}, {"ref": "load"}]}
+      }
+    },
+    "objective": {"minimize": "workers"}
+  }'
+```
+
+Use the returned `id` to request a decision:
+
+```sh
+curl -sS 'http://127.0.0.1:8080/v1/models/<id>/recommend' \
+  -H 'Content-Type: application/json' \
+  -d '{"given": {"load": 3}}'
+```
+
+The result is `workers: 3`. For measured objectives, propose configurations and
+report their outcomes to learn better decisions over time.
+
+`./gradlew installDist` creates `build/install/eignex-server`; its launcher also
+needs JDK 25.
+
+## Development
+
+The build uses a pinned, published Combo snapshot. To build against a sibling
+Combo checkout, pass `-Pcombo.local` (defaults to `../combo`) or
+`-Pcombo.local=<path>`.
 
 ## Shared lifecycle
 
@@ -476,7 +526,7 @@ does not support. Closed proposals continue to reject repeated feedback.
 
 ## Initial scope and operation limits
 
-The public contract is `com.eignex.combo.model.ModelDefinition` in `:combo`.
+The public contract is Combo's `com.eignex.combo.model.ModelDefinition`.
 The server consumes that contract directly. Its `space` is the existing
 `DecisionSpaceDef`: native Klause `VarSpec` declarations and `BoolExpr` constraints,
 including structured arithmetic, logical expressions, global constraints, and
