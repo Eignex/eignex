@@ -14,7 +14,8 @@ COPY src src
 RUN --mount=type=cache,target=/root/.gradle ./gradlew --no-daemon installDist
 
 FROM eclipse-temurin:25-jre
-LABEL org.opencontainers.image.source="https://github.com/Eignex/eignex" \
+LABEL org.opencontainers.image.title="eignex" \
+      org.opencontainers.image.source="https://github.com/Eignex/eignex" \
       org.opencontainers.image.description="HTTP API for statistics, constrained decisions, and learning from outcomes." \
       org.opencontainers.image.licenses="Apache-2.0"
 RUN useradd --system --no-create-home eignex
