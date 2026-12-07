@@ -11,7 +11,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import kotlin.uuid.Uuid
+import java.util.UUID
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -74,7 +74,7 @@ internal class ResourceStore<T : ManagedResource>(
     private val runner: OperationRunner,
     private val capacity: Int = 1000,
 ) : AutoCloseable {
-    private class Entry<T : ManagedResource>(val id: Uuid, val resource: T) {
+    private class Entry<T : ManagedResource>(val id: UUID, val resource: T) {
         val mutex = Mutex()
         @Volatile var retired = false
         private var disposed = false
@@ -88,13 +88,13 @@ internal class ResourceStore<T : ManagedResource>(
     }
 
     private val lock = Any()
-    private val entries = linkedMapOf<Uuid, Entry<T>>()
+    private val entries = linkedMapOf<UUID, Entry<T>>()
     private var reserved = 0
     private var closed = false
 
     suspend fun create(
         timeoutMillis: Long = 30_000,
-        persist: (Uuid) -> Unit = {},
+        persist: (UUID) -> Unit = {},
         factory: (OperationControl) -> T,
     ): ResourceInfo = runner.run(timeoutMillis) { control ->
         synchronized(lock) { if (closed || entries.size + reserved >= capacity) capacityExceeded() }
@@ -102,7 +102,7 @@ internal class ResourceStore<T : ManagedResource>(
         var registered = false
         try {
             control.checkpoint()
-            val id = Uuid.random()
+            val id = UUID.randomUUID()
             synchronized(lock) {
                 if (closed || entries.size + reserved >= capacity) capacityExceeded()
                 reserved++
@@ -124,7 +124,7 @@ internal class ResourceStore<T : ManagedResource>(
     }
 
     /** Register a resource rebuilt from storage under its stored identifier. */
-    fun restore(id: Uuid, resource: T) {
+    fun restore(id: UUID, resource: T) {
         synchronized(lock) {
             check(!closed && id !in entries) { "cannot restore resource $id" }
             entries[id] = Entry(id, resource)
@@ -135,7 +135,7 @@ internal class ResourceStore<T : ManagedResource>(
         entries.values.map { ResourceInfo(it.id, it.resource.type) }
     }
 
-    suspend fun <R> access(id: Uuid, timeoutMillis: Long = 30_000, action: (T, OperationControl) -> R): R {
+    suspend fun <R> access(id: UUID, timeoutMillis: Long = 30_000, action: (T, OperationControl) -> R): R {
         val entry = synchronized(lock) { entries[id] ?: notFound() }
         return runner.run(timeoutMillis) { control ->
             entry.mutex.withLock {
@@ -150,7 +150,7 @@ internal class ResourceStore<T : ManagedResource>(
         }
     }
 
-    suspend fun delete(id: Uuid, forget: () -> Unit = {}) {
+    suspend fun delete(id: UUID, forget: () -> Unit = {}) {
         val entry = synchronized(lock) { entries[id] ?: notFound() }
         runner.run { _ ->
             entry.mutex.withLock {

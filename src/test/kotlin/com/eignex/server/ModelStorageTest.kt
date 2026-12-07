@@ -5,7 +5,7 @@ import io.ktor.client.statement.*
 import io.ktor.http.*
 import io.ktor.server.testing.testApplication
 import kotlinx.serialization.json.*
-import kotlin.uuid.Uuid
+import java.util.UUID
 import kotlin.test.*
 
 class ModelStorageTest {
@@ -14,7 +14,7 @@ class ModelStorageTest {
     @Test
     fun `models return with their definitions after a restart`() {
         val storage = InMemoryModelStorage()
-        lateinit var id: Uuid
+        lateinit var id: UUID
         lateinit var created: JsonElement
         testApplication {
             application { resourceApi(ServerState(storage = storage)) }
@@ -23,7 +23,7 @@ class ModelStorageTest {
         }
         testApplication {
             application { resourceApi(ServerState(storage = storage)) }
-            assertEquals(listOf(id), client.get("/v1/models").let { wireJson.parseToJsonElement(it.bodyAsText()) }.jsonArray.map { Uuid.parse(it.jsonObject.getValue("id").jsonPrimitive.content) })
+            assertEquals(listOf(id), client.get("/v1/models").let { wireJson.parseToJsonElement(it.bodyAsText()) }.jsonArray.map { UUID.fromString(it.jsonObject.getValue("id").jsonPrimitive.content) })
             assertEquals(created, client.get("/v1/models/$id").objectBody().getValue("definition"))
         }
     }
@@ -31,7 +31,7 @@ class ModelStorageTest {
     @Test
     fun `deleted models stay deleted after a restart`() {
         val storage = InMemoryModelStorage()
-        lateinit var id: Uuid
+        lateinit var id: UUID
         testApplication {
             application { resourceApi(ServerState(storage = storage)) }
             id = client.model(definition).id
@@ -59,7 +59,7 @@ class ModelStorageTest {
     @Test
     fun `a failed storage delete keeps the model`() = testApplication {
         val storage = object : ModelStorage by InMemoryModelStorage() {
-            override fun delete(id: Uuid) = error("storage unavailable")
+            override fun delete(id: UUID) = error("storage unavailable")
         }
         application { resourceApi(ServerState(storage = storage)) }
         val model = client.model(definition)

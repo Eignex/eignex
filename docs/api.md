@@ -7,7 +7,7 @@ This page covers the routes and how those formats appear in requests.
 ## Shared lifecycle
 
 `POST /v1/models` creates an immutable definition with retained, mutable state.
-It returns `201`, `{"id":"..."}` with a UUID model identifier in hex-and-dash form, and a `Location` header.
+It returns `201`, `{"id":"..."}` with a UUID model identifier, and a `Location` header.
 
 | Request | Purpose |
 | --- | --- |
