@@ -1,7 +1,8 @@
 # HTTP API reference
 
-Request bodies use the libraries' JSON formats directly: Combo's `ModelDefinition`,
-Klause's `ProblemJson` and `ExactRealJson`, and Kumulant's canonical statistic JSON.
+Request bodies use the server's model definition, which embeds the libraries' JSON formats
+directly: Combo's `DecisionSpaceDef`, Klause's `ProblemJson` and `ExactRealJson`, and
+Kumulant's canonical statistic JSON.
 This page covers the routes and how those formats appear in requests.
 
 ## Shared lifecycle
@@ -469,8 +470,7 @@ does not support. Closed proposals continue to reject repeated feedback.
 
 ## Initial scope and operation limits
 
-The public contract is Combo's `com.eignex.combo.model.ModelDefinition`.
-The server consumes that contract directly. Its `space` is the existing
+The public contract is the server's `ModelDefinition`. Its `space` is the existing
 `DecisionSpaceDef`: native Klause `VarSpec` declarations and `BoolExpr` constraints,
 including structured arithmetic, logical expressions, global constraints, and
 nested spaces. The server has no separate variable or constraint DTO. Statistics
