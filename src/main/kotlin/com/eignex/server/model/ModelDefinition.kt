@@ -1,6 +1,6 @@
 package com.eignex.server.model
 
-import com.eignex.combo.model.LinearLearning
+import com.eignex.combo.bandit.glm.LinearLearning
 import com.eignex.combo.decisions.DecisionCoordinates
 import com.eignex.combo.decisions.DecisionSpaceDef
 import com.eignex.klause.ir.Problem
