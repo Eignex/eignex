@@ -17,9 +17,9 @@ import com.eignex.combo.decisions.conditionedProblem
 import com.eignex.combo.decisions.minimizeNative
 import com.eignex.combo.decisions.pinFloats
 import com.eignex.combo.decisions.solveNative
-import com.eignex.combo.model.LinearLearning
-import com.eignex.combo.model.ModelDefinition
-import com.eignex.combo.model.ModelObjective
+import com.eignex.combo.bandit.glm.LinearLearning
+import com.eignex.server.model.ModelDefinition
+import com.eignex.server.model.ModelObjective
 import com.eignex.combo.shared.HybridDescentSession
 import com.eignex.combo.shared.LinearFeatureProjection
 import com.eignex.combo.shared.NoFeasibleSampleException

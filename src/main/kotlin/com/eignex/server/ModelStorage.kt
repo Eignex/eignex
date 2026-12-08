@@ -1,6 +1,6 @@
 package com.eignex.server
 
-import com.eignex.combo.model.ModelDefinition
+import com.eignex.server.model.ModelDefinition
 import java.util.UUID
 
 internal data class StoredModel(val id: UUID, val definition: ModelDefinition)

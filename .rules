@@ -14,8 +14,10 @@ the [Combo](https://github.com/Eignex/combo) library. API reference: [docs/api.m
 
 ## Server scope
 
-- The wire contract is Combo's `ModelDefinition`, Klause's `ProblemJson` and Kumulant's
-  canonical JSON. Don't add server-side DTOs that duplicate them; change the library instead.
+- The wire contract is the server's own `ModelDefinition` and request types in
+  `com.eignex.server.model`. They embed Combo's `DecisionSpaceDef`, Klause's `ProblemJson`
+  and Kumulant's canonical JSON directly. Don't add types that duplicate a library's; change
+  the library instead.
 - The server stays API-only: no UI, no bundled clients.
 - Configuration comes from environment variables (`EIGNEX_SERVER_HOST`, `EIGNEX_SERVER_PORT`).
 
