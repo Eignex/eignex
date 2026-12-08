@@ -1,14 +1,14 @@
 package com.eignex.server
 
 import com.eignex.combo.decisions.DecisionCoordinates
-import com.eignex.combo.model.InsufficientStatisticalEvidence
-import com.eignex.combo.model.ModelDefinition
-import com.eignex.combo.model.ModelObjective
-import com.eignex.combo.model.ModelObservation
-import com.eignex.combo.model.ModelQuery
-import com.eignex.combo.model.ModelStatistics
-import com.eignex.combo.model.StatisticResource
-import com.eignex.combo.model.StatisticalObservation
+import com.eignex.server.model.InsufficientStatisticalEvidence
+import com.eignex.server.model.ModelDefinition
+import com.eignex.server.model.ModelObjective
+import com.eignex.server.model.ModelObservation
+import com.eignex.server.model.ModelQuery
+import com.eignex.server.model.ModelStatistics
+import com.eignex.server.model.StatisticResource
+import com.eignex.server.model.StatisticalObservation
 import com.eignex.klause.model.VarSpec
 import io.ktor.http.HttpStatusCode
 import kotlinx.serialization.json.*
