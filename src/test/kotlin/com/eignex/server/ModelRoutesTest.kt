@@ -10,6 +10,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.*
 import java.util.concurrent.CountDownLatch
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlin.test.*
 
@@ -388,10 +389,10 @@ internal suspend fun HttpClient.model(body: String): ResourceInfo {
     assertEquals(HttpStatusCode.Created, response.status, response.bodyAsText())
     val id = response.objectBody().getValue("id").jsonPrimitive.content
     assertEquals("/v1/models/$id", response.headers[HttpHeaders.Location])
-    return ResourceInfo(java.util.UUID.fromString(id), "model")
+    return ResourceInfo(UUID.fromString(id), "model")
 }
 internal suspend fun HttpClient.stat(body: String, seed: Int = 0): ResourceInfo = model("""{"stat":$body,"seed":$seed}""")
-internal suspend fun HttpClient.proposals(id: java.util.UUID, body: String = "{}"): JsonArray {
+internal suspend fun HttpClient.proposals(id: UUID, body: String = "{}"): JsonArray {
     val response = send("/v1/models/$id/propose", body)
     assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
     return response.objectBody().getValue("proposals").jsonArray
