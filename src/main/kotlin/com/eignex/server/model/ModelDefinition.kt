@@ -36,6 +36,8 @@ data class ModelDefinition(
     /** Complete native Klause problem, serialized by Klause; mutually exclusive with [space]. */
     @Serializable(with = NativeProblemSerializer::class)
     val problem: Problem? = null,
+    /** Solver budgets for this model; absent fields use the server defaults. */
+    val solver: SolverSettings? = null,
 ) {
     /** Whether the objective is measured through proposal feedback. */
     val learned: Boolean get() = outcome != null
@@ -142,11 +144,10 @@ data class ModelQuery(
     val values: JsonObject = JsonObject(emptyMap()),
     /** Requested proposal batch size, from 1 to 64. */
     val count: Int = 1,
-    /** Operation deadline including admission waiting, from 1 to 300,000 milliseconds. */
-    val timeoutMillis: Long = 30_000,
+    /** Operation deadline including admission waiting; absent uses the server's configured default. */
+    val timeoutMillis: Long? = null,
 ) {
     init {
-        require(timeoutMillis in 1..300_000) { "timeoutMillis must be between 1 and 300000" }
         require(count in 1..64) { "count must be between 1 and 64" }
     }
 }

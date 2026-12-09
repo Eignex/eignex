@@ -469,6 +469,51 @@ issuing a proposal; retained real coordinates accept fractional values unchanged
 but rejects per-observation `noiseVariance`, which the native linear update API
 does not support. Closed proposals continue to reject repeated feedback.
 
+## Solver settings
+
+A definition may set `solver` to size the search for one model. Absent fields use
+the server defaults:
+
+```json
+{"space": {...}, "objective": {"minimize": "workers"},
+ "solver": {"decisions": 500000, "forestTrees": 20}}
+```
+
+| Field | Default | Limit | Bounds |
+| --- | --- | --- | --- |
+| `decisions` | 100,000 | 1,000,000 | Backtracking decisions per static solve and per learned candidate minimization |
+| `searchDecisions` | 10,000 | 100,000 | Backtracking decisions per round of learned candidate search |
+| `searchFlips` | 2,000 | 20,000 | Local search flips per round of learned candidate search |
+| `candidateBatch` | 64 | 256 | Candidates generated per learned search round |
+| `candidatePool` | 256 | 2,048 | Candidates retained across rounds; at least `candidateBatch` |
+| `forestTrees` | 10 | 100 | Trees in the default learner's forest surrogate |
+
+A value above its limit returns `400` and creates no model. Settings are stored
+with the definition. Limits apply when a model is created, so models stored
+earlier keep their settings after a limit is lowered. A smaller budget can turn an
+`optimal` answer into `best_found` or `unknown`.
+
+## Configuration
+
+The server reads its limits from environment variables:
+
+| Variable | Default |
+| --- | --- |
+| `EIGNEX_SERVER_HOST` | `127.0.0.1` (`0.0.0.0` in the image) |
+| `EIGNEX_SERVER_PORT` | `8080` |
+| `EIGNEX_SERVER_MAX_MODELS` | `1000` |
+| `EIGNEX_SERVER_WORKERS` | `2` |
+| `EIGNEX_SERVER_QUEUE_CAPACITY` | `64` |
+| `EIGNEX_SERVER_DEFAULT_TIMEOUT_MILLIS` | `30000` |
+| `EIGNEX_SERVER_MAX_TIMEOUT_MILLIS` | `300000` |
+| `EIGNEX_SERVER_MAX_BODY_BYTES` | `2097152` |
+
+Each solver setting has a default and a limit: `EIGNEX_SOLVER_DECISIONS` and
+`EIGNEX_SOLVER_DECISIONS_LIMIT`, and likewise `SEARCH_DECISIONS`,
+`SEARCH_FLIPS`, `CANDIDATE_BATCH`, `CANDIDATE_POOL` and `FOREST_TREES`, with the
+values in the table above. The server refuses to start on a malformed value, a
+default above its limit, or a default timeout above the maximum.
+
 ## Initial scope and operation limits
 
 The public contract is the server's `ModelDefinition`. Its `space` is the existing
@@ -490,7 +535,7 @@ both retain Klause's canonical float JSON. An observed objective is one finite r
 constraints cannot depend on it. Attached outcome statistics must accept scalar
 observations. These runtime limits do not introduce another serialization format.
 
-Statistical bindings are owned by Combo and lower into native Klause declarations.
+Statistical bindings are owned by the server and lower into native Klause declarations.
 Klause and Kumulant are consumed unchanged; the server defines no binding DTO or
 expression vocabulary.
 
@@ -498,14 +543,15 @@ Malformed input and unsupported operations return `400`; unknown models and
 proposals return `404`. Saturation returns `503` with `Retry-After`.
 Errors have the shape `{code, message}`. Infeasibility is a normal result (`200`).
 
-Calls on one model are serialized. Two CPU workers serve independent models,
-with at most 66 admitted calls across execution and waiting. The server retains
-up to 1,000 models; delete unused ones to release capacity. Bodies are limited to
-2 MiB (`413` on overflow).
+Calls on one model are serialized. By default two CPU workers serve independent
+models, with at most 66 admitted calls across execution and waiting. The server
+retains up to 1,000 models; delete unused ones to release capacity. Bodies are
+limited to 2 MiB (`413` on overflow). [Configuration](#configuration) changes
+these limits.
 
 Operations have a default deadline of 30 seconds, including admission waiting.
 Decision `/recommend`, `/evaluate`, and `/propose` accept `timeoutMillis` from
-1 to 300,000. Cooperative deadlines return `408`; disconnected requests cancel
+1 to the configured maximum, 300,000 by default. Cooperative deadlines return `408`; disconnected requests cancel
 active searches. A deadline or disconnect does not roll back committed updates;
 inspect model state before retrying feedback.
 

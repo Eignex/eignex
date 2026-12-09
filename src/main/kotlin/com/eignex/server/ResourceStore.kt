@@ -20,7 +20,12 @@ internal class OperationControl(private val job: Job) {
     fun checkpoint() = job.ensureActive()
 }
 
-internal class OperationRunner(workers: Int = 2, queueCapacity: Int = 64) : AutoCloseable {
+internal class OperationRunner(
+    workers: Int = 2,
+    queueCapacity: Int = 64,
+    private val defaultTimeoutMillis: Long = 30_000,
+    private val maxTimeoutMillis: Long = 300_000,
+) : AutoCloseable {
     private val admission = Semaphore(workers + queueCapacity)
     private val threadNumber = AtomicInteger()
     private val executor = Executors.newFixedThreadPool(workers) { task ->
@@ -31,11 +36,13 @@ internal class OperationRunner(workers: Int = 2, queueCapacity: Int = 64) : Auto
     private val active = mutableSetOf<Job>()
     private var closed = false
 
-    suspend fun <T> run(timeoutMillis: Long = 30_000, action: suspend (OperationControl) -> T): T {
-        validateTimeout(timeoutMillis)
+    /** Run [action] within [timeoutMillis], or the configured default when null. */
+    suspend fun <T> run(timeoutMillis: Long? = null, action: suspend (OperationControl) -> T): T {
+        val deadline = timeoutMillis ?: defaultTimeoutMillis
+        require(deadline in 1..maxTimeoutMillis) { "timeoutMillis must be between 1 and $maxTimeoutMillis" }
         if (!admission.tryAcquire()) capacityExceeded()
         try {
-            return withTimeout(timeoutMillis) {
+            return withTimeout(deadline) {
                 val job = currentCoroutineContext().job
                 synchronized(lock) {
                     if (closed) capacityExceeded()
@@ -93,7 +100,7 @@ internal class ResourceStore<T : ManagedResource>(
     private var closed = false
 
     suspend fun create(
-        timeoutMillis: Long = 30_000,
+        timeoutMillis: Long? = null,
         persist: (UUID) -> Unit = {},
         factory: (OperationControl) -> T,
     ): ResourceInfo = runner.run(timeoutMillis) { control ->
@@ -135,7 +142,7 @@ internal class ResourceStore<T : ManagedResource>(
         entries.values.map { ResourceInfo(it.id, it.resource.type) }
     }
 
-    suspend fun <R> access(id: UUID, timeoutMillis: Long = 30_000, action: (T, OperationControl) -> R): R {
+    suspend fun <R> access(id: UUID, timeoutMillis: Long? = null, action: (T, OperationControl) -> R): R {
         val entry = synchronized(lock) { entries[id] ?: notFound() }
         return runner.run(timeoutMillis) { control ->
             entry.mutex.withLock {

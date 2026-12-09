@@ -25,18 +25,17 @@ import java.util.UUID
 
 /** Start the API-only server for reusable solver and learner state. */
 fun main() {
-    val host = System.getenv("EIGNEX_SERVER_HOST") ?: "127.0.0.1"
-    val port = System.getenv("EIGNEX_SERVER_PORT")?.toInt() ?: 8080
-    embeddedServer(CIO, host = host, port = port) { resourceApi() }.start(wait = true)
+    val config = ServerConfig.fromEnvironment()
+    embeddedServer(CIO, host = config.host, port = config.port) { resourceApi(ServerState(config)) }.start(wait = true)
 }
 
 internal fun Application.resourceApi(state: ServerState = ServerState()) {
     monitor.subscribe(ApplicationStopped) { state.close() }
     install(ContentNegotiation) { json(wireJson) }
-    install(RequestBodyLimit) { bodyLimit { 2 * 1024 * 1024L } }
+    install(RequestBodyLimit) { bodyLimit { state.config.maxBodyBytes } }
     install(StatusPages) {
         exception<PayloadTooLargeException> { call, _ ->
-            call.respond(HttpStatusCode.PayloadTooLarge, ApiError("body_too_large", "request body exceeds 2 MiB"))
+            call.respond(HttpStatusCode.PayloadTooLarge, ApiError("body_too_large", "request body exceeds ${state.config.maxBodyBytes} bytes"))
         }
         exception<BadRequestException> { call, _ ->
             call.respond(HttpStatusCode.BadRequest, ApiError("invalid_request", "invalid request body"))

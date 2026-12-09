@@ -54,6 +54,7 @@ curl -sS http://127.0.0.1:8080/v1/models/<id>/recommend \
 
 The result is `workers: 3`. Set `EIGNEX_SERVER_HOST` and `EIGNEX_SERVER_PORT` to
 change the address (default `127.0.0.1:8080`, or `0.0.0.0:8080` in the image).
+[Configuration](docs/api.md#configuration) lists the other limits.
 
 ## Development
 

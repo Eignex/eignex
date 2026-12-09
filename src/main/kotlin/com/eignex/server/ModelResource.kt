@@ -9,12 +9,16 @@ import com.eignex.server.model.ModelObservation
 import com.eignex.server.model.ModelQuery
 import com.eignex.server.model.ModelStatistics
 import com.eignex.server.model.StatisticResource
+import com.eignex.server.model.SolverBudget
 import com.eignex.server.model.StatisticalObservation
 import com.eignex.klause.model.VarSpec
 import io.ktor.http.HttpStatusCode
 import kotlinx.serialization.json.*
 
-internal class ModelResource(val definition: ModelDefinition) : ManagedResource {
+internal class ModelResource(
+    val definition: ModelDefinition,
+    private val budget: SolverBudget = SolverBudget(),
+) : ManagedResource {
     override val type = "model"
     private val space = definition.space?.also(::requireSupportedSpace)
     private val variables = space?.toSchemaDef()?.entries.orEmpty().filterValues { it is VarSpec }
@@ -24,15 +28,15 @@ internal class ModelResource(val definition: ModelDefinition) : ManagedResource 
     private val proposalContexts = mutableMapOf<Long, Set<String>>()
     private val statistics = ModelStatistics(definition)
     private val stat = definition.stat?.let { StatisticResource.create(it, definition.seed) }
-    private val problem = if (definition.learned) null else definition.problem?.let(::ProblemResource)
-        ?: space?.takeIf { definition.inputs.isEmpty() }?.let { ProblemResource(it.toSchemaDef()) }
+    private val problem = if (definition.learned) null else definition.problem?.let { ProblemResource(it, budget) }
+        ?: space?.takeIf { definition.inputs.isEmpty() }?.let { ProblemResource(it.toSchemaDef(), budget) }
     private val optimizer = if (!definition.learned) null else run {
         val rewards = stat?.let { tracker ->
             requireNotNull(tracker.series()) { "an outcome statistic must accept scalar observations" }
         }
         definition.problem?.let {
-            OptimizerResource(it, definition.seed, !definition.objective!!.ascending, rewards, definition.learning)
-        } ?: OptimizerResource(requireNotNull(space), definition.seed, !definition.objective!!.ascending, rewards, definition.learning)
+            OptimizerResource(it, definition.seed, !definition.objective!!.ascending, rewards, definition.learning, budget)
+        } ?: OptimizerResource(requireNotNull(space), definition.seed, !definition.objective!!.ascending, rewards, definition.learning, budget)
     }
     val capabilities: List<String> = buildList {
         if (space != null || native != null) { add("evaluate"); add("recommend") }
@@ -154,7 +158,7 @@ internal class ModelResource(val definition: ModelDefinition) : ManagedResource 
         } catch (error: InsufficientStatisticalEvidence) {
             throw ApiException(HttpStatusCode.Conflict, "insufficient_evidence", error.message.orEmpty())
         }
-        val result = ProblemResource(resolved.schema).use { operation(it, resolved.objective, given) }
+        val result = ProblemResource(resolved.schema, budget).use { operation(it, resolved.objective, given) }
         return JsonObject(selection(result) + ("inputs" to resolved.inputs))
     }
 

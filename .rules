@@ -19,7 +19,8 @@ the [Combo](https://github.com/Eignex/combo) library. API reference: [docs/api.m
   and Kumulant's canonical JSON directly. Don't add types that duplicate a library's; change
   the library instead.
 - The server stays API-only: no UI, no bundled clients.
-- Configuration comes from environment variables (`EIGNEX_SERVER_HOST`, `EIGNEX_SERVER_PORT`).
+- Configuration comes from environment variables (`EIGNEX_SERVER_*`, `EIGNEX_SOLVER_*`), read
+  in `ServerConfig.kt`. Solver settings live here, not in Combo, which takes solvers as objects.
 
 ## PR validation
 

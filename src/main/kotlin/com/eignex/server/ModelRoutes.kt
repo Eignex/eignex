@@ -35,7 +35,7 @@ internal fun Route.modelRoutes(state: ServerState) {
         }
         post("/{id}/propose") {
             val request = call.receive<JsonObject>()
-            val timeout = request["timeoutMillis"]?.jsonPrimitive?.longOrNull ?: 30_000
+            val timeout = request["timeoutMillis"]?.jsonPrimitive?.longOrNull
             call.respond(state.models.access(call.resourceId(), timeout) { model, control -> model.propose(request, control) })
         }
         post("/{id}/observe") {

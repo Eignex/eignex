@@ -10,10 +10,6 @@ import java.util.UUID
 internal val wireJson = Json { schemaJsonConfig() }
 internal val emptyObject = JsonObject(emptyMap())
 
-internal fun validateTimeout(value: Long) {
-    require(value in 1..300_000) { "timeoutMillis must be between 1 and 300000" }
-}
-
 internal data class ResourceInfo(val id: UUID, val type: String)
 
 @Serializable
