@@ -1,5 +1,6 @@
 package com.eignex.server
 
+import com.eignex.util.time.epochNanos
 import com.eignex.server.model.ModelDefinition
 import com.eignex.server.model.ModelQuery
 import io.ktor.http.HttpHeaders
@@ -21,7 +22,7 @@ internal fun Route.modelRoutes(state: ServerState) {
         get("/{id}") {
             val timestamp = call.request.queryParameters["timestampNanos"]?.let {
                 requireNotNull(it.toLongOrNull()) { "timestampNanos must be an integer" }
-            } ?: System.nanoTime()
+            } ?: epochNanos()
             call.respond(state.models.access(call.resourceId()) { model, _ -> model.describe(timestamp) })
         }
         post("/{id}/recommend") {

@@ -283,7 +283,8 @@ as well as ordinary and contextual bandits. Send one observation to `/observe`:
 
 These observations accept finite `weight`, defaulting to `1.0`; zero and negative
 weights follow the statistic's semantics. Stat observations also accept
-`timestampNanos`; otherwise the server uses its monotonic clock. Reads can specify
+`timestampNanos`; otherwise the server stamps nanoseconds since the Unix epoch,
+monotonic within a process. Reads can specify
 `GET /v1/models/{id}?timestampNanos=...` in that same clock domain.
 Undefined or non-finite statistical outputs are JSON `null`.
 

@@ -1,5 +1,6 @@
 package com.eignex.server
 
+import com.eignex.util.time.epochNanos
 import com.eignex.combo.decisions.DecisionCoordinates
 import com.eignex.server.model.InsufficientStatisticalEvidence
 import com.eignex.server.model.ModelDefinition
@@ -41,13 +42,13 @@ internal class ModelResource(val definition: ModelDefinition) : ManagedResource 
         if (space == null && native == null && (stat != null || definition.statistics.isNotEmpty())) add("reset")
     }
 
-    fun describe(timestampNanos: Long = System.nanoTime()): JsonObject = buildJsonObject {
+    fun describe(timestampNanos: Long = epochNanos()): JsonObject = buildJsonObject {
         put("definition", wireJson.encodeToJsonElement(definition))
         put("capabilities", JsonArray(capabilities.map(::JsonPrimitive)))
         put("state", snapshot(timestampNanos))
     }
 
-    fun snapshot(timestampNanos: Long = System.nanoTime()): JsonElement {
+    fun snapshot(timestampNanos: Long = epochNanos()): JsonElement {
         if (optimizer != null || definition.statistics.isNotEmpty()) {
             return buildJsonObject {
                 optimizer?.let { backend ->
