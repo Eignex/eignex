@@ -21,6 +21,7 @@ import io.ktor.server.routing.routing
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.serialization.SerializationException
+import java.util.UUID
 
 /** Start the API-only server for reusable solver and learner state. */
 fun main() {
@@ -65,4 +66,5 @@ internal fun Application.resourceApi(state: ServerState = ServerState()) {
     }
 }
 
-internal fun ApplicationCall.resourceId(): String = parameters["id"].orEmpty()
+internal fun ApplicationCall.resourceId(): UUID = parameters["id"]?.takeIf { it.length == 36 }
+    ?.let { runCatching { UUID.fromString(it) }.getOrNull() } ?: notFound()

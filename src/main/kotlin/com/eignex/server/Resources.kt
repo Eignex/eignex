@@ -18,6 +18,7 @@ import com.eignex.combo.decisions.minimizeNative
 import com.eignex.combo.decisions.pinFloats
 import com.eignex.combo.decisions.solveNative
 import com.eignex.combo.bandit.glm.LinearLearning
+import com.eignex.server.model.ModelDefinition
 import com.eignex.server.model.ModelObjective
 import com.eignex.combo.shared.HybridDescentSession
 import com.eignex.combo.shared.LinearFeatureProjection
@@ -37,6 +38,7 @@ import com.eignex.klause.solver.result.QuadraticOptimizationResult
 import com.eignex.klause.util.ExecutionControl
 import com.eignex.kumulant.core.SeriesStat
 import io.ktor.http.HttpStatusCode
+import java.util.UUID
 import kotlinx.serialization.json.*
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -290,11 +292,27 @@ internal class OptimizerResource private constructor(
 
 }
 
-internal class ServerState(private val runner: OperationRunner = OperationRunner(), capacity: Int = 1000) : AutoCloseable {
+internal class ServerState(
+    private val runner: OperationRunner = OperationRunner(),
+    capacity: Int = 1000,
+    private val storage: ModelStorage = InMemoryModelStorage(),
+) : AutoCloseable {
     val models = ResourceStore<ModelResource>(runner, capacity)
+
+    init {
+        for (model in storage.load()) models.restore(model.id, ModelResource(model.definition))
+    }
+
+    suspend fun create(definition: ModelDefinition, timeoutMillis: Long = 30_000): ResourceInfo =
+        models.create(timeoutMillis, persist = { id -> storage.insert(StoredModel(id, definition)) }) {
+            ModelResource(definition)
+        }
+
+    suspend fun delete(id: UUID) = models.delete(id) { storage.delete(id) }
 
     override fun close() {
         models.close()
         runner.close()
+        storage.close()
     }
 }
