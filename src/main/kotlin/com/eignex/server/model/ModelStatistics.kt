@@ -1,5 +1,6 @@
 package com.eignex.server.model
 
+import com.eignex.util.time.epochNanos
 import com.eignex.klause.model.FloatSpec
 import com.eignex.klause.model.IntSpec
 import kotlinx.serialization.json.JsonElement
@@ -15,21 +16,21 @@ class ModelStatistics(private val definition: ModelDefinition) : AutoCloseable {
         requireNotNull(statistics[name]) { "unknown statistic '$name'" }.update(observation)
 
     /** Read every accumulator once, at the same timestamp, without advancing it. */
-    fun snapshot(timestampNanos: Long = System.nanoTime()): JsonObject =
+    fun snapshot(timestampNanos: Long = epochNanos()): JsonObject =
         JsonObject(statistics.mapValues { it.value.snapshot(timestampNanos) })
 
     /** Reset all named accumulators to their native baselines. */
     fun reset(): JsonObject = JsonObject(statistics.mapValues { it.value.reset() })
 
     /** Freeze one snapshot per statistic, then lower ordinary Klause constraints against it. */
-    fun resolve(timestampNanos: Long = System.nanoTime()): ResolvedStatisticalModel {
+    fun resolve(timestampNanos: Long = epochNanos()): ResolvedStatisticalModel {
         require(!definition.learned) { "learned models resolve statistics as context" }
         requireEvidence()
         return definition.resolveStatistics(snapshot(timestampNanos))
     }
 
     /** Freeze statistical context for one learned decision; retain it with any resulting proposal. */
-    fun context(timestampNanos: Long = System.nanoTime()): JsonObject {
+    fun context(timestampNanos: Long = epochNanos()): JsonObject {
         require(definition.learned || definition.problem != null) {
             "statistical context requires a learned or native model"
         }

@@ -1,5 +1,6 @@
 package com.eignex.server.model
 
+import com.eignex.util.time.epochNanos
 import com.eignex.koblas.DenseVector
 import com.eignex.koblas.Vector
 import com.eignex.kumulant.bandit.Bandit
@@ -35,7 +36,7 @@ sealed class StatisticResource : AutoCloseable {
     open fun series(): SeriesStat<*>? = null
 
     /** Read one native snapshot at the supplied monotonic timestamp. */
-    abstract fun snapshot(timestampNanos: Long = System.nanoTime()): JsonElement
+    abstract fun snapshot(timestampNanos: Long = epochNanos()): JsonElement
 
     /** Feed an observation using the native modality fields. */
     abstract fun update(observation: JsonObject): JsonElement
@@ -70,10 +71,10 @@ sealed class StatisticResource : AutoCloseable {
                     is StatSpec -> AccumulatorResource(spec.materialize())
 
                     is UnivariateBanditSpec ->
-                        BanditResource(spec.materialize(Random(seed), nowNanos = System::nanoTime))
+                        BanditResource(spec.materialize(Random(seed), nowNanos = ::epochNanos))
 
                     is ContextualBanditSpec ->
-                        BanditResource(spec.materialize(Random(seed), nowNanos = System::nanoTime))
+                        BanditResource(spec.materialize(Random(seed), nowNanos = ::epochNanos))
 
                     else -> error("unsupported Kumulant specification")
                 }
@@ -95,7 +96,7 @@ private class AccumulatorResource(private val stat: Stat<*>) : StatisticResource
 
     override fun update(observation: JsonObject): JsonElement {
         val weight = observation.number("weight", 1.0)
-        val timestamp = observation.integer("timestampNanos", System.nanoTime())
+        val timestamp = observation.integer("timestampNanos", epochNanos())
         when (stat) {
             is SeriesStat<*> -> {
                 observation.only("value", "weight", "timestampNanos")
