@@ -3,6 +3,7 @@ package com.eignex.server
 import com.eignex.combo.bandit.glm.LinearTrialOptimizer
 import com.eignex.combo.bo.BayesianOptimizer
 import com.eignex.combo.bo.ForestSurrogate
+import com.eignex.combo.bo.model.BatchForestConfig
 import com.eignex.combo.bo.LocalAndRandomSearch
 import com.eignex.combo.bo.OutcomeSpec
 import com.eignex.combo.bo.SearchTransform
@@ -20,6 +21,7 @@ import com.eignex.combo.decisions.solveNative
 import com.eignex.combo.bandit.glm.LinearLearning
 import com.eignex.server.model.ModelDefinition
 import com.eignex.server.model.ModelObjective
+import com.eignex.server.model.SolverBudget
 import com.eignex.combo.shared.HybridDescentSession
 import com.eignex.combo.shared.LinearFeatureProjection
 import com.eignex.combo.shared.NoFeasibleSampleException
@@ -47,11 +49,12 @@ import kotlinx.serialization.json.put
 internal class ProblemResource private constructor(
     private val compiled: DecisionCoordinates,
     private val entries: Map<String, SchemaEntry>,
+    private val budget: SolverBudget,
 ) : ManagedResource {
-    constructor(schema: com.eignex.skema.SchemaDef<SchemaEntry>) : this(
-        compileInput { DecisionCoordinates.of(schema.compile()) }, schema.entries.also(::requireScalarVariables),
+    constructor(schema: com.eignex.skema.SchemaDef<SchemaEntry>, budget: SolverBudget = SolverBudget()) : this(
+        compileInput { DecisionCoordinates.of(schema.compile()) }, schema.entries.also(::requireScalarVariables), budget,
     )
-    constructor(problem: Problem) : this(DecisionCoordinates.of(problem), emptyMap())
+    constructor(problem: Problem, budget: SolverBudget = SolverBudget()) : this(DecisionCoordinates.of(problem), emptyMap(), budget)
 
     override val type = "klause.problem"
     private val native = if (compiled.schema == null) CompiledDecisionSpace.fromProblem(compiled.problem) else null
@@ -71,7 +74,7 @@ internal class ProblemResource private constructor(
         goal: ModelObjective?, given: JsonObject, seed: Long, control: OperationControl,
     ): JsonObject {
         val params = BacktrackParams(
-            maxDecisions = 100_000, randomSeed = seed,
+            maxDecisions = budget.decisions, randomSeed = seed,
             assumptions = assumptions(compiled, entries, given), cancellation = control.cancellation,
         )
         if (goal == null) return selection(session.solve(params), null)
@@ -102,7 +105,7 @@ internal class ProblemResource private constructor(
     fun evaluate(input: Map<String, JsonElement>, goal: ModelObjective?, control: OperationControl): JsonObject {
         val result = checkedAssignment(
             compiled, entries, JsonObject(input),
-            BacktrackParams(maxDecisions = 100_000, cancellation = control.cancellation),
+            BacktrackParams(maxDecisions = budget.decisions, cancellation = control.cancellation),
         )
         control.checkpoint()
         return selection(result, goal)
@@ -125,11 +128,11 @@ internal class ProblemResource private constructor(
         space: CompiledDecisionSpace, goal: ModelObjective?, given: JsonObject, seed: Long, control: OperationControl,
     ): JsonObject {
         if (goal == null) return selection(space.solveNative(readContext(space, given),
-            BacktrackParams(maxDecisions = 100_000, randomSeed = seed, cancellation = control.cancellation)), null)
+            BacktrackParams(maxDecisions = budget.decisions, randomSeed = seed, cancellation = control.cancellation)), null)
         val objective = goal?.let { space.coordinates.objective(it.name) } ?: LinearObjective()
         val result = space.minimizeNative(
             if (goal?.ascending == false) objective.negated() else objective, readContext(space, given),
-            BacktrackParams(maxDecisions = 100_000, randomSeed = seed, cancellation = control.cancellation),
+            BacktrackParams(maxDecisions = budget.decisions, randomSeed = seed, cancellation = control.cancellation),
         )
         control.checkpoint()
         return buildJsonObject {
@@ -160,29 +163,30 @@ internal class OptimizerResource private constructor(
     maximize: Boolean,
     rewards: SeriesStat<*>? = null,
     learning: LinearLearning? = null,
+    private val budget: SolverBudget = SolverBudget(),
 ) : ManagedResource {
     override val type = if (learning == null) "combo.forest_ei" else "combo.linear"
     constructor(
         definition: com.eignex.combo.decisions.DecisionSpaceDef, seed: Int, maximize: Boolean,
-        rewards: SeriesStat<*>? = null, learning: LinearLearning? = null,
-    ) : this(compileInput { definition.compileSpace() }, definition.toSchemaDef().entries.also(::requireScalarVariables), seed, maximize, rewards, learning)
+        rewards: SeriesStat<*>? = null, learning: LinearLearning? = null, budget: SolverBudget = SolverBudget(),
+    ) : this(compileInput { definition.compileSpace() }, definition.toSchemaDef().entries.also(::requireScalarVariables), seed, maximize, rewards, learning, budget)
 
     constructor(
         problem: Problem, seed: Int, maximize: Boolean,
-        rewards: SeriesStat<*>? = null, learning: LinearLearning? = null,
-    ) : this(CompiledDecisionSpace.fromProblem(problem), emptyMap(), seed, maximize, rewards, learning)
+        rewards: SeriesStat<*>? = null, learning: LinearLearning? = null, budget: SolverBudget = SolverBudget(),
+    ) : this(CompiledDecisionSpace.fromProblem(problem), emptyMap(), seed, maximize, rewards, learning, budget)
     private var activeControl: OperationControl? = null
     private val cancellation = ExecutionControl { activeControl?.cancellation?.invoke() ?: false }
     private val search = HybridDescentSession.klause(
         space,
-        localSearch = LocalSearchParams(maxFlips = 2000, cancellation = cancellation),
-        backtrack = BacktrackParams(maxDecisions = 10_000, cancellation = cancellation),
-        candidateBatchSize = 64,
-        poolCapacity = 256,
+        localSearch = LocalSearchParams(maxFlips = budget.searchFlips, cancellation = cancellation),
+        backtrack = BacktrackParams(maxDecisions = budget.searchDecisions, cancellation = cancellation),
+        candidateBatchSize = budget.candidateBatch,
+        poolCapacity = budget.candidatePool,
     )
     private val projection = SearchTransform(space)
     private val forest = if (learning == null) BayesianOptimizer(
-        projection, ForestSurrogate(),
+        projection, ForestSurrogate(BatchForestConfig(nbrTrees = budget.forestTrees)),
         acquisitionOptimizer = LocalAndRandomSearch(projection, search),
         exploration = search,
         randomSeed = seed,
@@ -195,17 +199,17 @@ internal class OptimizerResource private constructor(
             LinearFeatureProjection(space), config, search,
             { objective, pinned ->
                 requireNotNull(linearSession).minimize(objective, BacktrackParams(
-                    maxDecisions = 100_000, assumptions = pinned, cancellation = cancellation,
+                    maxDecisions = budget.decisions, assumptions = pinned, cancellation = cancellation,
                 )).assignment
             }, seed, maximize, rewards,
             contextOptimizer = { objective, pinned, context ->
                 if (space.coordinates.schema == null) {
                     (space.minimizeNative(objective, context, BacktrackParams(
-                        maxDecisions = 100_000, assumptions = pinned, cancellation = cancellation,
+                        maxDecisions = budget.decisions, assumptions = pinned, cancellation = cancellation,
                     )) as? QuadraticOptimizationResult.WithIncumbent)?.incumbent?.sample
                 } else BacktrackSolver(space.conditionedProblem(context).bake()).minimize(
                     objective, BacktrackParams(
-                        maxDecisions = 100_000, assumptions = pinned, cancellation = cancellation,
+                        maxDecisions = budget.decisions, assumptions = pinned, cancellation = cancellation,
                     ),
                 ).assignment
             },
@@ -232,7 +236,7 @@ internal class OptimizerResource private constructor(
         val context = readContext(space, given)
         val result = checkedAssignment(
             space.coordinates, entries, JsonObject(input + given),
-            BacktrackParams(maxDecisions = 100_000, cancellation = control.cancellation),
+            BacktrackParams(maxDecisions = budget.decisions, cancellation = control.cancellation),
         )
         control.checkpoint()
         return when (result) {
@@ -293,20 +297,27 @@ internal class OptimizerResource private constructor(
 }
 
 internal class ServerState(
-    private val runner: OperationRunner = OperationRunner(),
-    capacity: Int = 1000,
+    val config: ServerConfig = ServerConfig(),
     private val storage: ModelStorage = InMemoryModelStorage(),
 ) : AutoCloseable {
-    val models = ResourceStore<ModelResource>(runner, capacity)
+    private val runner = OperationRunner(
+        config.workers, config.queueCapacity, config.defaultTimeoutMillis, config.maxTimeoutMillis,
+    )
+    val models = ResourceStore<ModelResource>(runner, config.maxModels)
 
     init {
-        for (model in storage.load()) models.restore(model.id, ModelResource(model.definition))
+        // Limits apply when a model is created; stored models keep the settings they were accepted with.
+        for (model in storage.load()) {
+            models.restore(model.id, ModelResource(model.definition, config.solverDefaults.resolve(model.definition.solver, null)))
+        }
     }
 
-    suspend fun create(definition: ModelDefinition, timeoutMillis: Long = 30_000): ResourceInfo =
-        models.create(timeoutMillis, persist = { id -> storage.insert(StoredModel(id, definition)) }) {
-            ModelResource(definition)
+    suspend fun create(definition: ModelDefinition): ResourceInfo {
+        val budget = config.solverDefaults.resolve(definition.solver, config.solverLimits)
+        return models.create(persist = { id -> storage.insert(StoredModel(id, definition)) }) {
+            ModelResource(definition, budget)
         }
+    }
 
     suspend fun delete(id: UUID) = models.delete(id) { storage.delete(id) }
 

@@ -49,7 +49,7 @@ class ModelStorageTest {
             var failing = true
             override fun insert(model: StoredModel) = if (failing) error("storage unavailable") else Unit
         }
-        application { resourceApi(ServerState(capacity = 1, storage = storage)) }
+        application { resourceApi(ServerState(ServerConfig(maxModels = 1), storage)) }
         assertEquals(HttpStatusCode.InternalServerError, client.send("/v1/models", definition).status)
         assertEquals("[]", client.get("/v1/models").bodyAsText())
         storage.failing = false

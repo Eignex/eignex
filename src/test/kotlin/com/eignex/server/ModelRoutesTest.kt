@@ -335,7 +335,7 @@ class ModelRoutesTest {
 
     @Test
     fun `model deletion releases capacity and unknown operations return direct errors`() = testApplication {
-        application { resourceApi(ServerState(capacity = 1)) }
+        application { resourceApi(ServerState(ServerConfig(maxModels = 1))) }
         val model = client.stat("""{"sum":{}}""")
         assertEquals(HttpStatusCode.ServiceUnavailable, client.send("/v1/models", """{"stat":{"sum":{}}}""").status)
         assertEquals(HttpStatusCode.BadRequest, client.send("/v1/models/${model.id}/recommend", "{}").status)
