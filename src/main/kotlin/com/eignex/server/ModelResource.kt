@@ -13,7 +13,7 @@ import com.eignex.klause.model.VarSpec
 import io.ktor.http.HttpStatusCode
 import kotlinx.serialization.json.*
 
-internal class ModelResource(private val definition: ModelDefinition) : ManagedResource {
+internal class ModelResource(val definition: ModelDefinition) : ManagedResource {
     override val type = "model"
     private val space = definition.space?.also(::requireSupportedSpace)
     private val variables = space?.toSchemaDef()?.entries.orEmpty().filterValues { it is VarSpec }
