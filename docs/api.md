@@ -507,6 +507,7 @@ The server reads its limits from environment variables:
 | `EIGNEX_SERVER_DEFAULT_TIMEOUT_MILLIS` | `30000` |
 | `EIGNEX_SERVER_MAX_TIMEOUT_MILLIS` | `300000` |
 | `EIGNEX_SERVER_MAX_BODY_BYTES` | `2097152` |
+| `EIGNEX_SERVER_CHECKPOINT_INTERVAL_MILLIS` | `60000` |
 
 Each solver setting has a default and a limit: `EIGNEX_SOLVER_DECISIONS` and
 `EIGNEX_SOLVER_DECISIONS_LIMIT`, and likewise `SEARCH_DECISIONS`,
@@ -555,6 +556,11 @@ Decision `/recommend`, `/evaluate`, and `/propose` accept `timeoutMillis` from
 active searches. A deadline or disconnect does not roll back committed updates;
 inspect model state before retrying feedback.
 
-State lives in memory and is lost on restart. The server has no authentication
+Every checkpoint interval, and on shutdown, the server saves the state of each model's
+statistics and bandits that changed since the last checkpoint. A restored model continues
+from that state up to floating-point rounding, with fresh randomness. Updates after the last
+checkpoint are lost on a crash. A learned model's optimizer history is not saved yet. The
+only storage so far keeps everything in memory, so state is still lost on restart until a
+durable backend lands. The server has no authentication
 layer and binds to loopback by default. The earlier experimental `/v1/problems`,
 `/v1/optimizers`, and `/v1/stats` collections are replaced by `/v1/models`.

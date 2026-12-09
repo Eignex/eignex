@@ -19,6 +19,16 @@ class ModelStatistics(private val definition: ModelDefinition) : AutoCloseable {
     fun snapshot(timestampNanos: Long = epochNanos()): JsonObject =
         JsonObject(statistics.mapValues { it.value.snapshot(timestampNanos) })
 
+    /** Export every named accumulator's state. */
+    fun exportState(): Map<String, ResourceState> = statistics.mapValues { it.value.exportState() }
+
+    /** Replace every named accumulator's state; all are validated before any changes. */
+    fun restoreState(states: Map<String, ResourceState>) {
+        require(states.keys == statistics.keys) { "stored statistics do not match the definition" }
+        for ((name, state) in states) statistics.getValue(name).validateState(state)
+        for ((name, state) in states) statistics.getValue(name).restoreState(state)
+    }
+
     /** Reset all named accumulators to their native baselines. */
     fun reset(): JsonObject = JsonObject(statistics.mapValues { it.value.reset() })
 

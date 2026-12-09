@@ -47,6 +47,15 @@ sealed class StatisticResource : AutoCloseable {
     /** Choose an arm using an ordinary or contextual native bandit. */
     open fun choose(request: JsonObject): JsonElement = throw IllegalArgumentException("choose requires a bandit")
 
+    /** Export the Kumulant state needed to continue after a restart. */
+    abstract fun exportState(): ResourceState
+
+    /** Check that [state] fits this resource without changing it. */
+    abstract fun validateState(state: ResourceState)
+
+    /** Replace the current state with [state]; a mismatched state changes nothing. */
+    abstract fun restoreState(state: ResourceState)
+
     override fun close() = Unit
 
     /** Construct resources with the native Kumulant serializers and materializers. */
@@ -136,6 +145,19 @@ private class AccumulatorResource(private val stat: Stat<*>) : StatisticResource
         observationCount = 0
         return snapshot()
     }
+
+    override fun exportState() = ResourceState(stat.exportState(), observationCount)
+
+    override fun validateState(state: ResourceState) {
+        require(state.observations >= 0) { "observations must not be negative" }
+        stat.validateState(state.state)
+    }
+
+    override fun restoreState(state: ResourceState) {
+        validateState(state)
+        stat.restoreState(state.state)
+        observationCount = state.observations
+    }
 }
 
 private class BanditResource(private val bandit: Bandit) : StatisticResource() {
@@ -185,6 +207,12 @@ private class BanditResource(private val bandit: Bandit) : StatisticResource() {
         bandit.reset()
         return snapshot()
     }
+
+    override fun exportState() = ResourceState(bandit.exportState())
+
+    override fun validateState(state: ResourceState) = bandit.validateState(state.state)
+
+    override fun restoreState(state: ResourceState) = bandit.restoreState(state.state)
 }
 
 private fun ContextualBandit.context(request: JsonObject): Vector {

@@ -12,6 +12,7 @@ internal data class ServerConfig(
     val defaultTimeoutMillis: Long = 30_000,
     val maxTimeoutMillis: Long = 300_000,
     val maxBodyBytes: Long = 2L * 1024 * 1024,
+    val checkpointIntervalMillis: Long = 60_000,
     val solverDefaults: SolverBudget = SolverBudget(),
     val solverLimits: SolverBudget = SolverBudget(
         decisions = 1_000_000, searchDecisions = 100_000, searchFlips = 20_000,
@@ -28,6 +29,7 @@ internal data class ServerConfig(
             "EIGNEX_SERVER_DEFAULT_TIMEOUT_MILLIS must be between 1 and EIGNEX_SERVER_MAX_TIMEOUT_MILLIS"
         }
         require(maxBodyBytes > 0) { "EIGNEX_SERVER_MAX_BODY_BYTES must be positive" }
+        require(checkpointIntervalMillis > 0) { "EIGNEX_SERVER_CHECKPOINT_INTERVAL_MILLIS must be positive" }
         require(solverDefaults.within(solverLimits)) { "EIGNEX_SOLVER_* defaults must not exceed their limits" }
     }
 
@@ -55,6 +57,9 @@ internal data class ServerConfig(
                 defaultTimeoutMillis = long("EIGNEX_SERVER_DEFAULT_TIMEOUT_MILLIS", defaults.defaultTimeoutMillis),
                 maxTimeoutMillis = long("EIGNEX_SERVER_MAX_TIMEOUT_MILLIS", defaults.maxTimeoutMillis),
                 maxBodyBytes = long("EIGNEX_SERVER_MAX_BODY_BYTES", defaults.maxBodyBytes),
+                checkpointIntervalMillis = long(
+                    "EIGNEX_SERVER_CHECKPOINT_INTERVAL_MILLIS", defaults.checkpointIntervalMillis,
+                ),
                 solverDefaults = solver("", defaults.solverDefaults),
                 solverLimits = solver("_LIMIT", defaults.solverLimits),
             )

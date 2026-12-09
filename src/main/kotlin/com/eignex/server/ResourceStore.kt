@@ -138,6 +138,17 @@ internal class ResourceStore<T : ManagedResource>(
         }
     }
 
+    fun ids(): List<UUID> = synchronized(lock) { entries.keys.toList() }
+
+    /**
+     * Run a short read of [id] under its lock without taking a worker, so checkpoints don't
+     * compete with requests for admission. Returns null when the resource is gone.
+     */
+    suspend fun <R> inspect(id: UUID, action: (T) -> R): R? {
+        val entry = synchronized(lock) { entries[id] } ?: return null
+        return entry.mutex.withLock { if (entry.retired) null else action(entry.resource) }
+    }
+
     fun list(): List<ResourceInfo> = synchronized(lock) {
         entries.values.map { ResourceInfo(it.id, it.resource.type) }
     }
