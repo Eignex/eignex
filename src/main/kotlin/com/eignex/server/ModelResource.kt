@@ -7,6 +7,7 @@ import com.eignex.server.model.ModelDefinition
 import com.eignex.server.model.ModelObjective
 import com.eignex.server.model.ModelObservation
 import com.eignex.server.model.ModelQuery
+import com.eignex.server.model.ModelState
 import com.eignex.server.model.ModelStatistics
 import com.eignex.server.model.StatisticResource
 import com.eignex.server.model.SolverBudget
@@ -38,6 +39,26 @@ internal class ModelResource(
             OptimizerResource(it, definition.seed, !definition.objective!!.ascending, rewards, definition.learning, budget)
         } ?: OptimizerResource(requireNotNull(space), definition.seed, !definition.objective!!.ascending, rewards, definition.learning, budget)
     }
+    /** Count of calls that may have changed learned state, so unchanged models are not checkpointed again. */
+    var revision: Long = 0
+        private set
+
+    // A learned model's outcome statistic belongs with its optimizer history, which Combo cannot export yet.
+    private val persistedStat = stat?.takeUnless { definition.learned }
+
+    /** Whether the model has statistics or bandits whose state outlives a restart. */
+    val persistent: Boolean get() = persistedStat != null || definition.statistics.isNotEmpty()
+
+    fun exportState(): ModelState = ModelState(persistedStat?.exportState(), statistics.exportState())
+
+    /** Replace statistics and bandit state with [state]; a mismatch changes nothing. */
+    fun restoreState(state: ModelState) {
+        require((state.stat == null) == (persistedStat == null)) { "stored statistic does not match the definition" }
+        state.stat?.let { requireNotNull(persistedStat).validateState(it) }
+        statistics.restoreState(state.statistics)
+        state.stat?.let { requireNotNull(persistedStat).restoreState(it) }
+    }
+
     val capabilities: List<String> = buildList {
         if (space != null || native != null) { add("evaluate"); add("recommend") }
         if (optimizer != null || stat?.canChoose == true) add("propose")
@@ -92,6 +113,7 @@ internal class ModelResource(
     }
 
     fun propose(request: JsonObject, control: OperationControl): JsonElement {
+        revision++
         optimizer?.let {
             val query = wireJson.decodeFromJsonElement<ModelQuery>(request)
             require(query.values.isEmpty()) { "propose accepts given, count, and timeoutMillis" }
@@ -112,6 +134,7 @@ internal class ModelResource(
     }
 
     fun observe(request: JsonObject): JsonElement {
+        revision++
         if ("statistic" in request) {
             val observation = wireJson.decodeFromJsonElement<StatisticalObservation>(request)
             statistics.observe(observation.statistic, observation.observation)
@@ -138,6 +161,7 @@ internal class ModelResource(
     }
 
     fun reset(): JsonElement {
+        revision++
         require(space == null && native == null && (stat != null || definition.statistics.isNotEmpty())) { "reset requires standalone statistics or a bandit" }
         statistics.reset()
         stat?.reset()

@@ -40,6 +40,19 @@ import com.eignex.klause.solver.result.QuadraticOptimizationResult
 import com.eignex.klause.util.ExecutionControl
 import com.eignex.kumulant.core.SeriesStat
 import io.ktor.http.HttpStatusCode
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.slf4j.LoggerFactory
 import java.util.UUID
 import kotlinx.serialization.json.*
 import kotlinx.serialization.json.JsonObject
@@ -296,19 +309,60 @@ internal class OptimizerResource private constructor(
 
 }
 
+private val log = LoggerFactory.getLogger(ServerState::class.java)
+
 internal class ServerState(
     val config: ServerConfig = ServerConfig(),
     private val storage: ModelStorage = InMemoryModelStorage(),
 ) : AutoCloseable {
+    private val checkpointMutex = Mutex()
     private val runner = OperationRunner(
         config.workers, config.queueCapacity, config.defaultTimeoutMillis, config.maxTimeoutMillis,
     )
     val models = ResourceStore<ModelResource>(runner, config.maxModels)
 
+    // Revision of each model's last saved state; a model whose revision is unchanged is not saved again.
+    private val savedRevisions = ConcurrentHashMap<UUID, Long>()
+    private val checkpoints = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     init {
         // Limits apply when a model is created; stored models keep the settings they were accepted with.
         for (model in storage.load()) {
-            models.restore(model.id, ModelResource(model.definition, config.solverDefaults.resolve(model.definition.solver, null)))
+            val resource = ModelResource(model.definition, config.solverDefaults.resolve(model.definition.solver, null))
+            model.state?.let {
+                try {
+                    resource.restoreState(it)
+                } catch (e: IllegalArgumentException) {
+                    resource.close()
+                    throw IllegalArgumentException("stored state of model ${model.id} does not match its definition", e)
+                }
+            }
+            models.restore(model.id, resource)
+            savedRevisions[model.id] = resource.revision
+        }
+        checkpoints.launch {
+            while (isActive) {
+                delay(config.checkpointIntervalMillis)
+                try {
+                    checkpoint()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    log.warn("checkpoint failed; retrying in ${config.checkpointIntervalMillis} ms", e)
+                }
+            }
+        }
+    }
+
+    /** Save the state of every model that changed since its last checkpoint. */
+    suspend fun checkpoint() = checkpointMutex.withLock {
+        for (id in models.ids()) {
+            val (revision, state) = models.inspect(id) { model ->
+                if (!model.persistent || model.revision == savedRevisions[id]) null
+                else model.revision to model.exportState()
+            } ?: continue
+            storage.saveState(id, state)
+            savedRevisions[id] = revision
         }
     }
 
@@ -319,9 +373,18 @@ internal class ServerState(
         }
     }
 
-    suspend fun delete(id: UUID) = models.delete(id) { storage.delete(id) }
+    suspend fun delete(id: UUID) = models.delete(id) {
+        storage.delete(id)
+        savedRevisions.remove(id)
+    }
 
     override fun close() {
+        checkpoints.cancel()
+        try {
+            runBlocking { checkpoint() }
+        } catch (e: Exception) {
+            log.warn("final checkpoint failed", e)
+        }
         models.close()
         runner.close()
         storage.close()
