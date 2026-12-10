@@ -5,7 +5,6 @@ import com.eignex.combo.decisions.Context
 import com.eignex.combo.decisions.DecisionCoordinates
 import com.eignex.combo.decisions.DecisionSpaceDef
 import com.eignex.combo.decisions.context
-import com.eignex.combo.decisions.floatAssumptions
 import com.eignex.klause.arithmetic.json.ExactRealJson
 import com.eignex.klause.ir.SourceBoolId
 import com.eignex.klause.ir.SourceIntId
@@ -132,10 +131,10 @@ internal fun assumptions(compiled: DecisionCoordinates, entries: Map<String, Sch
                 pinned
             }
             is FloatSpec -> {
-                val number = requireNotNull(value.takeUnless { it.isString }?.doubleOrNull?.takeIf { it.isFinite() }) {
+                requireNotNull(value.takeUnless { it.isString }?.doubleOrNull?.takeIf { it.isFinite() }) {
                     "'$name' must be a finite number"
                 }
-                result.mergedWith(compiled.floatAssumptions(mapOf(FloatHandle(name, spec.min, spec.max) to number)))
+                result
             }
             else -> throw IllegalArgumentException("unknown variable '$name'")
         }

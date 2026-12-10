@@ -465,11 +465,10 @@ learner or add a reward observation. Statistical input values are never sampled 
 the coefficient policy. They remain pinned in constraints as well as predictions.
 
 Learned bindings require a scalar `value` inside a declared numeric context
-domain. Integer contexts require exact integers. Native float declarations accept
-fractional values: omit `buckets` for continuous real semantics, or specify an
-grid request. Klause chooses the effective representation for each component.
-Values outside the domain or off an effective finite grid return `400` without
-issuing a proposal; retained real coordinates accept fractional values unchanged. Linear feedback accepts weights
+domain. Integer contexts require exact integers. Native float declarations are
+continuous reals and accept any value within their bounds. Values outside the
+domain return `400` without issuing a proposal; retained real coordinates accept
+fractional values unchanged. Linear feedback accepts weights
 but rejects per-observation `noiseVariance`, which the native linear update API
 does not support. Closed proposals continue to reject repeated feedback.
 
@@ -535,8 +534,8 @@ optional context is not yet supported. Real values are pinned with native equali
 an assignment, so constraints are checked against the requested real values.
 Real-valued context interactions use the same native feature projection as
 integer context interactions. The Kotlin DSL exposes `realVar` / `contextReal`
-for continuous declarations and `floatVar` / `contextFloat` with optional grids;
-both retain Klause's canonical float JSON. An observed objective is one finite real outcome;
+and `floatVar` / `contextFloat` for continuous declarations; both retain Klause's
+canonical float JSON. An observed objective is one finite real outcome;
 constraints cannot depend on it. Attached outcome statistics must accept scalar
 observations. These runtime limits do not introduce another serialization format.
 
