@@ -285,6 +285,7 @@ internal class OptimizerResource private constructor(
         return try { optimizer.suggest(count, context) } finally { activeControl = null }
     }
 
+    /** Trials the optimizer still tracks: every pending one, and closed ones only while the optimizer keeps them. */
     val trials: List<Trial> get() = optimizer.trials
     fun assignment(trial: Trial): JsonObject = values(space.coordinates, entries, trial.sample.sample)
 
@@ -298,13 +299,14 @@ internal class OptimizerResource private constructor(
         optimizer.cancel(id)
     }
 
-    private fun trial(id: Long): Trial = optimizer.trials.firstOrNull { it.id == id }
-        ?: throw ApiException(HttpStatusCode.NotFound, "unknown_proposal", "unknown proposal")
-
     private fun pending(id: Long) {
-        if (trial(id).status != TrialStatus.Pending) {
+        val trial = optimizer.trials.firstOrNull { it.id == id }
+        if (trial?.status == TrialStatus.Pending) return
+        // Identifiers are issued in order, so an untracked one below the next identifier was closed and forgotten.
+        if (trial != null || id in 1 until optimizer.nextTrialId) {
             throw ApiException(HttpStatusCode.Conflict, "proposal_closed", "proposal is already closed")
         }
+        throw ApiException(HttpStatusCode.NotFound, "unknown_proposal", "unknown proposal")
     }
 
 }

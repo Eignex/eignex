@@ -234,8 +234,8 @@ Content-Type: application/json
 {
   "status":"ready",
   "proposals":[
-    {"id":0,"status":"pending","values":{"workers":3},"given":{}},
-    {"id":1,"status":"pending","values":{"workers":6},"given":{}}
+    {"id":1,"status":"pending","values":{"workers":3},"given":{}},
+    {"id":2,"status":"pending","values":{"workers":6},"given":{}}
   ]
 }
 ```
@@ -247,12 +247,14 @@ Execute them outside the server and report the measured outcome by proposal ID:
 POST /v1/models/{id}/observe
 Content-Type: application/json
 
-{"proposal":0,"values":{"latency":82.4}}
+{"proposal":1,"values":{"latency":82.4}}
 ```
 
 Feedback may arrive out of order. The server retains the original decision and
 context, records feedback once, and updates the optional statistic. Model state
-contains `observations`, `proposals`, and the optional `stat` snapshot.
+contains `observations`, `proposals`, and the optional `stat` snapshot. `proposals`
+lists every pending proposal. The default learner also lists closed proposals;
+linear learning drops a proposal from the list once it closes.
 Observation requests can also supply positive finite `weight` and nonnegative
 finite `noiseVariance`.
 
@@ -262,8 +264,10 @@ Use `/recommend` with the same `given` shape as a known objective. Its result ha
 These operations require at least one observation; otherwise they return `409`
 with `insufficient_evidence`. Estimates do not claim proven optimality.
 
-Cancel a proposal to release its reservation without adding evidence. Closed
-proposals reject further feedback with `409`. Batch proposals return `ready`,
+Cancel a proposal to release its reservation without adding evidence. Proposal IDs
+are issued in increasing order from 1. Feedback for or cancellation of a closed
+proposal returns `409` with `proposal_closed`, whether or not it is still listed; an ID
+the model never issued returns `404` with `unknown_proposal`. Batch proposals return `ready`,
 `partial`, or `unavailable`, with up to 64 proposals per request.
 
 ## Statistics and bandits
