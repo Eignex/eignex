@@ -253,8 +253,8 @@ Content-Type: application/json
 Feedback may arrive out of order. The server retains the original decision and
 context, records feedback once, and updates the optional statistic. Model state
 contains `observations`, `proposals`, and the optional `stat` snapshot. `proposals`
-lists every pending proposal. The default learner also lists closed proposals;
-linear learning drops a proposal from the list once it closes.
+lists every pending proposal. The default learner also lists closed proposals until the
+server restarts; linear learning drops a proposal from the list once it closes.
 Observation requests can also supply positive finite `weight` and nonnegative
 finite `noiseVariance`.
 
@@ -561,9 +561,16 @@ active searches. A deadline or disconnect does not roll back committed updates;
 inspect model state before retrying feedback.
 
 Every checkpoint interval, and on shutdown, the server saves the state of each model's
-statistics and bandits that changed since the last checkpoint. A restored model continues
-from that state up to floating-point rounding, with fresh randomness. Updates after the last
-checkpoint are lost on a crash. A learned model's optimizer history is not saved yet. The
+statistics, bandits and learned optimizer that changed since the last checkpoint. A restored
+model continues from that state up to floating-point rounding, with fresh randomness. Updates
+after the last checkpoint are lost on a crash. For an observed objective the saved state holds
+the pending proposals with their decisions and context, the next proposal ID and the outcome
+statistic. Saved pending proposals can still be observed or cancelled after a restart, and
+new proposals continue from the saved next ID. A proposal issued after the last checkpoint is
+lost on a crash, and its ID can be issued again. The default learner also saves every observation, since it
+refits from them. Linear learning saves only its regression posterior and an observation
+count, so its state does not grow with feedback. Exact real coordinates and contexts are
+saved as their nearest `Double`. Closed proposals are not saved. The
 only storage so far keeps everything in memory, so state is still lost on restart until a
 durable backend lands. The server has no authentication
 layer and binds to loopback by default. The earlier experimental `/v1/problems`,

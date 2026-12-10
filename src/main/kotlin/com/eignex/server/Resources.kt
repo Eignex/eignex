@@ -21,6 +21,7 @@ import com.eignex.combo.decisions.solveNative
 import com.eignex.combo.bandit.glm.LinearLearning
 import com.eignex.server.model.ModelDefinition
 import com.eignex.server.model.ModelObjective
+import com.eignex.server.model.OptimizerState
 import com.eignex.server.model.SolverBudget
 import com.eignex.combo.shared.HybridDescentSession
 import com.eignex.combo.shared.LinearFeatureProjection
@@ -309,6 +310,44 @@ internal class OptimizerResource private constructor(
         throw ApiException(HttpStatusCode.NotFound, "unknown_proposal", "unknown proposal")
     }
 
+    fun exportState(): OptimizerState =
+        linear?.let { OptimizerState.Linear(it.exportState()) } ?: OptimizerState.Forest(requireNotNull(forest).exportState())
+
+    /** Check that [state] fits this optimizer without changing it. */
+    fun validateState(state: OptimizerState) = when (state) {
+        is OptimizerState.Forest -> forestFor().validateState(state.state)
+        is OptimizerState.Linear -> linearFor().validateState(state.state)
+    }
+
+    /** Replace history, posterior, pending trials and outcome statistic with [state]; a mismatch changes nothing. */
+    fun restoreState(state: OptimizerState) = when (state) {
+        is OptimizerState.Forest -> forestFor().restoreState(state.state)
+        is OptimizerState.Linear -> linearFor().restoreState(state.state)
+    }
+
+    private fun forestFor(): BayesianOptimizer =
+        requireNotNull(forest) { "stored forest state does not match linear learning" }
+
+    private fun linearFor(): LinearTrialOptimizer =
+        requireNotNull(linear) { "stored linear state does not match forest learning" }
+
+    /** Names of the native columns each pending trial in [state] pinned, keyed by trial id. */
+    fun pinnedColumns(state: OptimizerState): Map<Long, Set<String>> {
+        val coordinates = space.coordinates
+        val bools = coordinates.boolVarIdByName.entries.associate { (name, id) -> id to name }
+        val ints = coordinates.intVarIdByName.entries.associate { (name, id) -> id to name }
+        val reals = coordinates.realHandles.mapValues { it.value.name }
+        fun name(names: Map<Int, String>, id: Int) = requireNotNull(names[id]) { "unknown native column $id" }
+        val pending = when (state) {
+            is OptimizerState.Forest -> state.state.pending
+            is OptimizerState.Linear -> state.state.pending
+        }
+        return pending.associate { trial ->
+            val context = trial.context
+            trial.id to (context.nativeBools.keys.map { name(bools, it) } + context.nativeInts.keys.map { name(ints, it) } +
+                context.nativeReals.keys.map { name(reals, it) }).toSet()
+        }
+    }
 }
 
 private val log = LoggerFactory.getLogger(ServerState::class.java)
@@ -359,9 +398,15 @@ internal class ServerState(
     /** Save the state of every model that changed since its last checkpoint. */
     suspend fun checkpoint() = checkpointMutex.withLock {
         for (id in models.ids()) {
-            val (revision, state) = models.inspect(id) { model ->
-                if (!model.persistent || model.revision == savedRevisions[id]) null
-                else model.revision to model.exportState()
+            val (revision, state) = try {
+                models.inspect(id) { model ->
+                    if (!model.persistent || model.revision == savedRevisions[id]) null
+                    else model.revision to model.exportState()
+                }
+            } catch (e: IllegalStateException) {
+                // Combo cannot export integers beyond Long; other models are still saved.
+                log.warn("state of model $id cannot be exported", e)
+                null
             } ?: continue
             storage.saveState(id, state)
             savedRevisions[id] = revision
