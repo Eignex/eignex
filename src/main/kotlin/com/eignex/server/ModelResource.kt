@@ -43,20 +43,28 @@ internal class ModelResource(
     var revision: Long = 0
         private set
 
-    // A learned model's outcome statistic belongs with its optimizer history, which Combo cannot export yet.
+    // A learned model's outcome statistic is its optimizer's reward statistic, saved with the optimizer.
     private val persistedStat = stat?.takeUnless { definition.learned }
 
-    /** Whether the model has statistics or bandits whose state outlives a restart. */
-    val persistent: Boolean get() = persistedStat != null || definition.statistics.isNotEmpty()
+    /** Whether the model has statistics, bandits or an optimizer whose state outlives a restart. */
+    val persistent: Boolean get() = persistedStat != null || optimizer != null || definition.statistics.isNotEmpty()
 
-    fun exportState(): ModelState = ModelState(persistedStat?.exportState(), statistics.exportState())
+    fun exportState(): ModelState =
+        ModelState(persistedStat?.exportState(), statistics.exportState(), optimizer?.exportState())
 
-    /** Replace statistics and bandit state with [state]; a mismatch changes nothing. */
+    /** Replace statistics, bandit and optimizer state with [state]; a mismatch changes nothing. */
     fun restoreState(state: ModelState) {
         require((state.stat == null) == (persistedStat == null)) { "stored statistic does not match the definition" }
+        require((state.optimizer == null) == (optimizer == null)) { "stored optimizer does not match the definition" }
         state.stat?.let { requireNotNull(persistedStat).validateState(it) }
+        state.optimizer?.let { requireNotNull(optimizer).validateState(it) }
+        // Native proposals split values from given by the columns the caller pinned, which their contexts record.
+        val pinned = state.optimizer?.takeIf { native != null }?.let { requireNotNull(optimizer).pinnedColumns(it) }.orEmpty()
         statistics.restoreState(state.statistics)
         state.stat?.let { requireNotNull(persistedStat).restoreState(it) }
+        state.optimizer?.let { requireNotNull(optimizer).restoreState(it) }
+        proposalContexts.clear()
+        for ((id, columns) in pinned) proposalContexts[id] = columns + definition.inputs.keys
     }
 
     val capabilities: List<String> = buildList {
@@ -149,6 +157,7 @@ internal class ModelResource(
                 "'$target' must be a finite number"
             }
             it.complete(observation.proposal, number, observation.weight, observation.noiseVariance)
+            forgetClosed(observation.proposal, it)
             return snapshot()
         }
         stat?.let { return it.update(request) }
@@ -156,8 +165,17 @@ internal class ModelResource(
     }
 
     fun cancel(proposal: Long): JsonElement {
-        optimizer?.let { it.cancel(proposal); return snapshot() }
+        optimizer?.let {
+            revision++
+            it.cancel(proposal)
+            forgetClosed(proposal, it)
+            return snapshot()
+        }
         unsupported("cancel")
+    }
+
+    private fun forgetClosed(proposal: Long, backend: OptimizerResource) {
+        if (backend.trials.none { it.id == proposal }) proposalContexts.remove(proposal)
     }
 
     fun reset(): JsonElement {
