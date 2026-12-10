@@ -51,8 +51,7 @@ class LearnedStatisticalRoutesTest {
         }
         val state = client.get(base).stateBody()
         assertEquals(3, state.getValue("observations").jsonPrimitive.int)
-        val retained = state.getValue("proposals").jsonArray.take(3)
-        assertTrue(retained.all { it.jsonObject.getValue("inputs").jsonObject.getValue("load.mean").jsonPrimitive.int == 2 })
+        assertEquals(listOf(newer["id"]), state.getValue("proposals").jsonArray.map { it.jsonObject["id"] })
         val recommendation = client.send("$base/recommend", "{}").objectBody()
         assertEquals("estimated", recommendation.getValue("status").jsonPrimitive.content)
         assertEquals(4, recommendation.getValue("inputs").jsonObject.getValue("load.mean").jsonPrimitive.int)

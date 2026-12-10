@@ -81,6 +81,8 @@ class NativeProblemRoutesTest {
                 assertEquals(Json.parseToJsonElement(exact), proposal.getValue("given").jsonObject.getValue("reals.0").jsonObject["exact"])
                 proposal
             }
+            val retained = client.get(base).objectBody().getValue("state").jsonObject.getValue("proposals").jsonArray.map { it.jsonObject }
+            assertEquals(proposals.map { it["given"] }, retained.map { it["given"] })
             for (proposal in proposals.reversed()) {
                 val id = proposal.getValue("id").jsonPrimitive.long
                 assertEquals(HttpStatusCode.OK, client.send("$base/observe", """{"proposal":$id,"values":{"reward":10}}""").status)
@@ -90,8 +92,6 @@ class NativeProblemRoutesTest {
                 assertEquals("estimated", evaluated.getValue("status").jsonPrimitive.content)
                 assertEquals(proposal["given"], evaluated["given"])
             }
-            val retained = client.get(base).objectBody().getValue("state").jsonObject.getValue("proposals").jsonArray.map { it.jsonObject }
-            assertEquals(proposals.map { it["given"] }, retained.map { it["given"] })
             val estimate = client.send("$base/recommend", buildJsonObject {
                 put("given", proposals.first().getValue("given"))
             }.toString()).objectBody()
