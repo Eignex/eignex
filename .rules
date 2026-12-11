@@ -18,7 +18,10 @@ the [Combo](https://github.com/Eignex/combo) library. API reference: [docs/api.m
   `com.eignex.server.model`. They embed Combo's `DecisionSpaceDef`, Klause's `ProblemJson`
   and Kumulant's canonical JSON directly. Don't add types that duplicate a library's; change
   the library instead.
-- The server stays API-only: no UI, no bundled clients.
+- The server stays API-only: no UI. SDKs live under `sdk/` and mirror only the model
+  definition, generated from `sdk/schema/model-definition.json`; they never depend on Combo,
+  Klause or Kumulant. Run `./gradlew updateModelSchema` after changing a definition type or
+  bumping a library, and commit the regenerated schema.
 - Configuration comes from environment variables (`EIGNEX_SERVER_*`, `EIGNEX_SOLVER_*`), read
   in `ServerConfig.kt`. Solver settings live here, not in Combo, which takes solvers as objects.
 - Persisted state goes through `ModelStorage`. Keep it as small as the libraries' exported
