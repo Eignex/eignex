@@ -33,6 +33,7 @@ dependencies {
     implementation("org.slf4j:slf4j-simple:2.0.17")
     testImplementation(kotlin("test-junit5"))
     testImplementation("io.ktor:ktor-server-test-host:$ktorVersion")
+    testImplementation("com.networknt:json-schema-validator:1.5.9")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.14.0")
 }
 
@@ -51,4 +52,14 @@ configurations.configureEach {
 tasks.test {
     useJUnitPlatform()
     jvmArgs(numericalJvmArgs)
+}
+
+val modelSchema = layout.projectDirectory.file("sdk/schema/model-definition.json")
+
+tasks.register<JavaExec>("updateModelSchema") {
+    group = "sdk"
+    description = "Regenerates the model definition JSON Schema that the SDKs are generated from."
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass.set("com.eignex.server.model.ModelSchemaKt")
+    args(modelSchema.asFile.path)
 }
