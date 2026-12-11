@@ -14,3 +14,8 @@ if (providers.gradleProperty("dependencies.local").isPresent || providers.gradle
         }
     }
 }
+
+// The SDKs are outside the Docker build context, which builds only the server.
+for (sdk in listOf("codegen", "kotlin")) {
+    if (file("sdk/$sdk").isDirectory) include(":sdk:$sdk")
+}
