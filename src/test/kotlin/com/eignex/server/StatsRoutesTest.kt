@@ -222,6 +222,16 @@ class StatsRoutesTest {
     }
 
     @Test
+    fun `parameterless statistics accept their shorthand name`() = testApplication {
+        application { resourceApi() }
+        val stat = client.stat("\"mean\"")
+        val response = client.send("/v1/models/${stat.id}/observe", """{"value":4.0}""")
+        assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
+        assertEquals(4.0, response.objectBody().getValue("mean").jsonPrimitive.double)
+        assertEquals(HttpStatusCode.BadRequest, client.send("/v1/models", """{"stat":"noSuchStatistic"}""").status)
+    }
+
+    @Test
     fun `invalid native specs are rejected without retaining resources`() = testApplication {
         application { resourceApi() }
         val specs = listOf(

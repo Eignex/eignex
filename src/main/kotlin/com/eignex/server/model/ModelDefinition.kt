@@ -10,6 +10,7 @@ import com.eignex.klause.model.IntSpec
 import com.eignex.klause.model.VarSpec
 import com.eignex.kumulant.schema.spec.StatSpec
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
 /**
@@ -24,7 +25,7 @@ data class ModelDefinition(
     /** Named variable or measured outcome to optimize; absent means feasibility only. */
     val objective: ModelObjective? = null,
     val outcome: String? = null,
-    val stat: JsonObject? = null,
+    val stat: JsonElement? = null,
     /** Seed for reproducible solver choices and experimental proposals. */
     val seed: Int = 0,
     /** Named, native Kumulant specifications sharing this model's lifetime. */

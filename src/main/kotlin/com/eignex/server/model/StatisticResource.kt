@@ -64,7 +64,7 @@ sealed class StatisticResource : AutoCloseable {
         fun create(spec: StatSpec): StatisticResource = AccumulatorResource(spec.materialize())
 
         /** Decode the canonical accumulator or bandit vocabulary. */
-        fun create(definition: JsonObject, seed: Int): StatisticResource {
+        fun create(definition: JsonElement, seed: Int): StatisticResource {
             val serializers = listOf(
                 StatSpec.serializer(),
                 UnivariateBanditSpec.serializer(),
