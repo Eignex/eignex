@@ -1,0 +1,30 @@
+plugins {
+    kotlin("jvm")
+    kotlin("plugin.serialization")
+}
+
+repositories { mavenCentral() }
+
+kotlin { jvmToolchain(25) }
+
+dependencies {
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.12.0")
+    testImplementation(kotlin("test-junit5"))
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.14.0")
+}
+
+val sdkDirectory = rootProject.layout.projectDirectory.dir("sdk")
+
+tasks.test {
+    useJUnitPlatform()
+    systemProperty("sdk.directory", sdkDirectory.asFile.path)
+}
+
+tasks.register<JavaExec>("generateSdk") {
+    group = "sdk"
+    description = "Regenerates every SDK's definition types from the model definition schema."
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass.set("com.eignex.sdk.codegen.MainKt")
+    args(sdkDirectory.file("schema/model-definition.json").asFile.path, sdkDirectory.asFile.path)
+    mustRunAfter(":updateModelSchema")
+}

@@ -35,6 +35,8 @@ dependencies {
     testImplementation("io.ktor:ktor-server-test-host:$ktorVersion")
     testImplementation("com.networknt:json-schema-validator:1.5.9")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.14.0")
+    // SDK conformance tests run against this server in-process; the Docker build has no sdk/.
+    findProject(":sdk:kotlin")?.let { testImplementation(it) }
 }
 
 val numericalJvmArgs = listOf("--enable-native-access=ALL-UNNAMED", "--add-modules=jdk.incubator.vector")
