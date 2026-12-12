@@ -51,6 +51,53 @@ jobs:
             build/test-results/
           if-no-files-found: ignore
 
+  typescript:
+    name: Test TypeScript SDK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: true
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: sdk/typescript/package-lock.json
+
+      # The client tests run against a real server built from this commit.
+      - name: Start server
+        run: |
+          ./gradlew installDist
+          EIGNEX_SERVER_PORT=8080 build/install/eignex-server/bin/eignex-server > server.log 2>&1 &
+          for _ in $(seq 60); do curl -sf http://127.0.0.1:8080/health && exit 0; sleep 1; done
+          cat server.log
+          exit 1
+
+      - name: Test
+        working-directory: sdk/typescript
+        env:
+          EIGNEX_URL: http://127.0.0.1:8080
+        run: |
+          npm ci
+          npm test
+
   docker:
     name: Build Docker image
     runs-on: ubuntu-latest
