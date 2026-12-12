@@ -25,7 +25,9 @@ the [Combo](https://github.com/Eignex/combo) library. API reference: [docs/api.m
   files, including `sdk/schema/ticket-vectors.json`. Never edit generated SDK sources by hand.
   Each SDK decodes tickets with its own small decoder checked against those vectors.
   The TypeScript SDK builds and tests with `npm test` in `sdk/typescript`; the Python SDK with
-  `mypy` and `python -m unittest discover -s tests -t .` in `sdk/python`.
+  `mypy` and `python -m unittest discover -s tests -t .` in `sdk/python`; the Go SDK with
+  `go vet ./...` and `go test ./...` in `sdk/go`. Generated files start with a line naming
+  `sdk/codegen` and may sit beside hand-written ones.
 - Configuration comes from environment variables (`EIGNEX_SERVER_*`, `EIGNEX_SOLVER_*`), read
   in `ServerConfig.kt`. Solver settings live here, not in Combo, which takes solvers as objects.
 - Persisted state goes through `ModelStorage`. Keep it as small as the libraries' exported
