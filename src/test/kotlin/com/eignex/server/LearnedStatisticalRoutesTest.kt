@@ -42,16 +42,16 @@ class LearnedStatisticalRoutesTest {
         client.send("$base/observe", """{"statistic":"demand","observation":{"value":6}}""")
         val newer = client.proposals(model.id, "{}").single().jsonObject
         assertEquals(4, newer.getValue("inputs").jsonObject.getValue("load.mean").jsonPrimitive.int)
+        // Feedback carries each proposal's own inputs, so it trains on the context it was proposed for.
         for (proposal in original.reversed()) {
-            val id = proposal.getValue("id").jsonPrimitive.long
             val workers = proposal.getValue("values").jsonObject.getValue("workers").jsonPrimitive.int
             assertEquals(HttpStatusCode.OK, client.send("$base/observe", """
-                {"proposal":$id,"values":{"reward":${workers * 2}}}
+                {"proposal":$proposal,"values":{"reward":${workers * 2}}}
             """.trimIndent()).status)
         }
         val state = client.get(base).stateBody()
         assertEquals(3, state.getValue("observations").jsonPrimitive.int)
-        assertEquals(listOf(newer["id"]), state.getValue("proposals").jsonArray.map { it.jsonObject["id"] })
+        assertTrue("proposals" !in state)
         val recommendation = client.send("$base/recommend", "{}").objectBody()
         assertEquals("estimated", recommendation.getValue("status").jsonPrimitive.content)
         assertEquals(4, recommendation.getValue("inputs").jsonObject.getValue("load.mean").jsonPrimitive.int)
@@ -62,10 +62,13 @@ class LearnedStatisticalRoutesTest {
             val values = if (operation == "evaluate") ",\"values\":{\"workers\":8}" else ""
             assertEquals(HttpStatusCode.BadRequest, client.send("$base/$operation", """{"given":{"load":1}$values}""").status)
         }
-        val first = original.first().getValue("id").jsonPrimitive.long
-        assertEquals(HttpStatusCode.Conflict, client.send("$base/observe", """
-            {"proposal":$first,"values":{"reward":1}}
-        """.trimIndent()).status)
+        for (inputs in listOf("{}", """{"load.mean":"2"}""", """{"load.mean":2,"other.mean":1}""")) {
+            val tampered = JsonObject(original.first() + ("inputs" to Json.parseToJsonElement(inputs)))
+            assertEquals(HttpStatusCode.BadRequest, client.send("$base/observe", """
+                {"proposal":$tampered,"values":{"reward":1}}
+            """.trimIndent()).status, inputs)
+        }
+        assertEquals(3, client.get(base).stateBody().getValue("observations").jsonPrimitive.int)
     }
 
     @Test
@@ -92,7 +95,7 @@ class LearnedStatisticalRoutesTest {
             val base = "/v1/models/${model.id}"
             client.send("$base/observe", """{"statistic":"demand","observation":{"value":$value}}""")
             assertEquals(HttpStatusCode.BadRequest, client.send("$base/propose", "{}").status)
-            assertTrue(client.get(base).stateBody().getValue("proposals").jsonArray.isEmpty())
+            assertTrue("proposals" !in client.get(base).stateBody())
         }
     }
 }

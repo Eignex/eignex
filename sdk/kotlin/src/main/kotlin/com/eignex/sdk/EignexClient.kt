@@ -88,6 +88,31 @@ public class EignexClient(
         },
     )
 
+    /**
+     * Report the measured [values] of a [proposal], keyed by outcome name: by its identifier when the
+     * model keeps it, otherwise by echoing the proposal's values, given and inputs.
+     */
+    public suspend fun observe(
+        id: ModelId,
+        proposal: Proposal,
+        values: JsonObject,
+        weight: Double? = null,
+        noiseVariance: Double? = null,
+    ): JsonObject = observe(
+        id,
+        buildJsonObject {
+            val reference = proposal.id
+            if (reference != null) put("proposal", reference.value) else put("proposal", buildJsonObject {
+                put("values", proposal.values)
+                proposal.given?.let { put("given", it) }
+                proposal.inputs?.let { put("inputs", it) }
+            })
+            put("values", values)
+            weight?.let { put("weight", it) }
+            noiseVariance?.let { put("noiseVariance", it) }
+        },
+    )
+
     /** Add an observation shaped for the model, such as `{"value":42.0}`, and return the model's response. */
     public suspend fun observe(id: ModelId, observation: JsonObject): JsonObject =
         send(HttpMethod.Post, "/v1/models/$id/observe", observation, JsonObject.serializer())

@@ -153,11 +153,15 @@ data class ModelQuery(
     }
 }
 
-/** Feedback for one retained proposal, using its original decision and context. */
+/**
+ * Feedback for one proposal. The default learner retains its proposals, so [proposal] is the
+ * pending proposal's identifier. Linear learning retains nothing, so [proposal] is the proposal
+ * object itself, with its `values`, `given` and `inputs`.
+ */
 @Serializable
 data class ModelObservation(
-    /** Identifier of the pending proposal whose original assignment is retained. */
-    val proposal: Long,
+    /** Pending proposal identifier, or the whole proposal object under linear learning. */
+    val proposal: JsonElement,
     /** Measured values keyed by outcome name. */
     val values: JsonObject,
     /** Positive finite observation weight. */

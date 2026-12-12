@@ -7,8 +7,10 @@ import com.eignex.sdk.Query
 import com.eignex.sdk.model.BoolExpr
 import com.eignex.sdk.model.DecisionSpaceDef
 import com.eignex.sdk.model.IntExpr
+import com.eignex.sdk.model.LinearLearning
 import com.eignex.sdk.model.ModelDefinition
 import com.eignex.sdk.model.ModelObjective
+import com.eignex.sdk.model.RegressionPosterior
 import com.eignex.sdk.model.StatSpec
 import com.eignex.sdk.model.VarSpec
 import com.eignex.server.resourceApi
@@ -24,6 +26,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.uuid.Uuid
 
 class SdkClientTest {
@@ -77,6 +80,32 @@ class SdkClientTest {
         assertEquals("estimated", sdk.recommend(id).status)
         val observed = sdk.getModel(id).state.getValue("observations").jsonPrimitive.int
         assertEquals(1, observed)
+    }
+
+    @Test
+    fun `linear proposals carry no id and feedback echoes them`() = testApplication {
+        val sdk = sdk()
+        val id = sdk.createModel(
+            ModelDefinition(
+                space = DecisionSpaceDef(
+                    variables = mapOf("workers" to VarSpec.Int(1, 8)),
+                    context = mapOf("load" to VarSpec.Int(1, 8)),
+                ),
+                outcome = "latency",
+                objective = ModelObjective(minimize = "latency"),
+                learning = LinearLearning(StatSpec.BayesianRegression(featureSize = 2), RegressionPosterior.MultivariateGaussian),
+                seed = 42,
+            ),
+        )
+        val given = buildJsonObject { put("load", 3) }
+        val proposals = sdk.propose(id, Query(given = given, count = 2)).proposals
+        assertEquals(2, proposals.size)
+        for (proposal in proposals) {
+            assertNull(proposal.id)
+            assertEquals(given, proposal.given)
+            sdk.observe(id, proposal, buildJsonObject { put("latency", 40.0) })
+        }
+        assertEquals(2, sdk.getModel(id).state.getValue("observations").jsonPrimitive.int)
     }
 
     @Test

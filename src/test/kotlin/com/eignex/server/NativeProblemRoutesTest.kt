@@ -81,11 +81,12 @@ class NativeProblemRoutesTest {
                 assertEquals(Json.parseToJsonElement(exact), proposal.getValue("given").jsonObject.getValue("reals.0").jsonObject["exact"])
                 proposal
             }
-            val retained = client.get(base).objectBody().getValue("state").jsonObject.getValue("proposals").jsonArray.map { it.jsonObject }
-            assertEquals(proposals.map { it["given"] }, retained.map { it["given"] })
+            if (learning.isEmpty()) {
+                val retained = client.get(base).objectBody().getValue("state").jsonObject.getValue("proposals").jsonArray.map { it.jsonObject }
+                assertEquals(proposals.map { it["given"] }, retained.map { it["given"] })
+            }
             for (proposal in proposals.reversed()) {
-                val id = proposal.getValue("id").jsonPrimitive.long
-                assertEquals(HttpStatusCode.OK, client.send("$base/observe", """{"proposal":$id,"values":{"reward":10}}""").status)
+                assertEquals(HttpStatusCode.OK, client.send("$base/observe", """{"proposal":${proposal.reference()},"values":{"reward":10}}""").status)
                 val evaluated = client.send("$base/evaluate", buildJsonObject {
                     put("values", proposal.getValue("values")); put("given", proposal.getValue("given"))
                 }.toString()).objectBody()
@@ -141,8 +142,7 @@ class NativeProblemRoutesTest {
             val proposal = client.proposals(model.id, """{"given":{"ints.0":2}}""").single().jsonObject
             assertEquals(setOf("bools.0"), proposal.getValue("values").jsonObject.keys)
             assertEquals(2, proposal.getValue("given").jsonObject.getValue("ints.0").jsonPrimitive.int)
-            val id = proposal.getValue("id").jsonPrimitive.long
-            val observed = client.send("/v1/models/${model.id}/observe", """{"proposal":$id,"values":{"reward":10}}""")
+            val observed = client.send("/v1/models/${model.id}/observe", """{"proposal":${proposal.reference()},"values":{"reward":10}}""")
             assertEquals(HttpStatusCode.OK, observed.status)
             assertEquals(1, observed.objectBody().getValue("observations").jsonPrimitive.int)
             val estimate = client.send("/v1/models/${model.id}/recommend", """{"given":{"ints.0":3}}""").objectBody()
