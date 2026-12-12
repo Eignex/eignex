@@ -1,6 +1,6 @@
 # SDKs
 
-Clients for the Eignex server in Kotlin, TypeScript and Python. Each SDK mirrors the model definition,
+Clients for the Eignex server in Kotlin, TypeScript, Python and Go. Each SDK mirrors the model definition,
 the body of `POST /v1/models`, as its own types and depends on none of Combo, Klause or Kumulant.
 
 ## How the definition types are made
@@ -121,4 +121,37 @@ pip install -e '.[dev]'
 mypy                                                          # type-checks the SDK and the examples
 python -m unittest discover -s tests -t .                     # decodes the vectors
 EIGNEX_URL=http://localhost:8080 python -m unittest discover -s tests -t .   # also runs the client
+```
+
+## Go
+
+`go` is the module `github.com/Eignex/eignex/sdk/go`, package `eignex`, with no dependencies
+beyond the standard library. Records are structs and each union is an interface whose variants
+are structs, such as `VarSpecInt` and `BoolExprGe`; each variant writes its own wire key, and a
+generated decoder per union reads it back. Generated files start with a `Code generated` line
+and sit beside the hand-written client and ticket decoder.
+
+```go
+client := eignex.NewClient("http://localhost:8080")
+outcome := "latency"
+id, err := client.CreateModel(ctx, eignex.ModelDefinition{
+    Space: &eignex.DecisionSpaceDef{
+        Variables:   map[string]eignex.VarSpec{"workers": eignex.VarSpecInt{Min: 1, Max: 8}},
+        Context:     map[string]eignex.VarSpec{"load": eignex.VarSpecInt{Min: 1, Max: 8}},
+        Constraints: map[string]eignex.BoolExpr{"capacity": eignex.BoolExprGe{
+            Left: eignex.IntExprRef{Name: "workers"}, Right: eignex.IntExprRef{Name: "load"}}},
+    },
+    Outcome:   &outcome,
+    Objective: &eignex.ModelObjective{Minimize: &outcome},
+})
+ticket, err := client.ProposeTicket(ctx, id, eignex.Query{Given: map[string]any{"load": 3}})
+model, err := client.GetModel(ctx, id)
+decision, err := eignex.DecodeTicket(ticket, model.Ticket)
+_, err = client.ObserveTicket(ctx, id, ticket, map[string]any{"latency": 82.4}, nil)
+```
+
+```sh
+cd sdk/go
+go vet ./... && go test ./...                         # round-trips the examples, decodes the vectors
+EIGNEX_URL=http://localhost:8080 go test ./...        # also runs the client
 ```
