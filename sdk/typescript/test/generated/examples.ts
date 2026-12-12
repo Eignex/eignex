@@ -501,6 +501,54 @@ export const examples: { definition: ModelDefinition; canonical: ModelDefinition
     },
     {
         "definition": {
+            "statistics": {
+                "latency": {
+                    "ewma": {
+                        "alpha": 0.1
+                    }
+                },
+                "total": {
+                    "sum": {}
+                }
+            }
+        },
+        "canonical": {
+            "statistics": {
+                "latency": {
+                    "ewma": {
+                        "alpha": 0.1
+                    }
+                },
+                "total": "sum"
+            }
+        }
+    },
+    {
+        "definition": {
+            "stat": {
+                "multiArmed": {
+                    "nbrArms": 2,
+                    "policy": {
+                        "ucb1": {}
+                    }
+                }
+            },
+            "seed": 1
+        },
+        "canonical": {
+            "stat": {
+                "multiArmed": {
+                    "nbrArms": 2,
+                    "policy": {
+                        "ucb1": {}
+                    }
+                }
+            },
+            "seed": 1
+        }
+    },
+    {
+        "definition": {
             "space": {
                 "variables": {
                     "workers": {
@@ -1405,6 +1453,20 @@ export const examples: { definition: ModelDefinition; canonical: ModelDefinition
     },
     {
         "definition": {
+            "stat": {
+                "sum": {}
+            },
+            "seed": 3
+        },
+        "canonical": {
+            "stat": {
+                "sum": {}
+            },
+            "seed": 3
+        }
+    },
+    {
+        "definition": {
             "problem": {
                 "reals": [
                     {
@@ -1495,54 +1557,6 @@ export const examples: { definition: ModelDefinition; canonical: ModelDefinition
                     {}
                 ]
             }
-        }
-    },
-    {
-        "definition": {
-            "space": {
-                "variables": {
-                    "workers": {
-                        "int": [
-                            1,
-                            8
-                        ]
-                    }
-                }
-            },
-            "outcome": "latency",
-            "objective": {
-                "minimize": "latency"
-            }
-        },
-        "canonical": {
-            "space": {
-                "variables": {
-                    "workers": {
-                        "int": [
-                            1,
-                            8
-                        ]
-                    }
-                }
-            },
-            "objective": {
-                "minimize": "latency"
-            },
-            "outcome": "latency"
-        }
-    },
-    {
-        "definition": {
-            "stat": {
-                "sum": {}
-            },
-            "seed": 3
-        },
-        "canonical": {
-            "stat": {
-                "sum": {}
-            },
-            "seed": 3
         }
     },
     {
@@ -1903,50 +1917,36 @@ export const examples: { definition: ModelDefinition; canonical: ModelDefinition
     },
     {
         "definition": {
-            "stat": {
-                "multiArmed": {
-                    "nbrArms": 2,
-                    "policy": {
-                        "ucb1": {}
+            "space": {
+                "variables": {
+                    "workers": {
+                        "int": [
+                            1,
+                            8
+                        ]
                     }
                 }
             },
-            "seed": 1
+            "outcome": "latency",
+            "objective": {
+                "minimize": "latency"
+            }
         },
         "canonical": {
-            "stat": {
-                "multiArmed": {
-                    "nbrArms": 2,
-                    "policy": {
-                        "ucb1": {}
+            "space": {
+                "variables": {
+                    "workers": {
+                        "int": [
+                            1,
+                            8
+                        ]
                     }
                 }
             },
-            "seed": 1
-        }
-    },
-    {
-        "definition": {
-            "statistics": {
-                "latency": {
-                    "ewma": {
-                        "alpha": 0.1
-                    }
-                },
-                "total": {
-                    "sum": {}
-                }
-            }
-        },
-        "canonical": {
-            "statistics": {
-                "latency": {
-                    "ewma": {
-                        "alpha": 0.1
-                    }
-                },
-                "total": "sum"
-            }
+            "objective": {
+                "minimize": "latency"
+            },
+            "outcome": "latency"
         }
     }
 ];
