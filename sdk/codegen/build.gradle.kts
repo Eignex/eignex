@@ -25,6 +25,7 @@ tasks.test {
     inputs.dir(sdkDirectory.dir("typescript/test/generated")).withPathSensitivity(PathSensitivity.RELATIVE).optional()
     inputs.dir(sdkDirectory.dir("python/src/eignex/generated")).withPathSensitivity(PathSensitivity.RELATIVE).optional()
     inputs.dir(sdkDirectory.dir("python/tests/generated")).withPathSensitivity(PathSensitivity.RELATIVE).optional()
+    inputs.dir(sdkDirectory.dir("go")).withPathSensitivity(PathSensitivity.RELATIVE).optional()
 }
 
 tasks.register<JavaExec>("generateSdk") {
