@@ -147,9 +147,9 @@
                 }
             ]
         },
-        "ticket": "0pOCUYemnYoa5NUx6Npd9n7WhTSOM6EPVTUnZBgOqHu000000034HKop7rue1II6kqXTyuevQcvj2KHlla1vMG000000000ekabeZjHBCJutG",
+        "ticket": "0pOCUYemnYnDRKasBRRnUQ5H2Xvmi98Rke9t6Ruo1ag00000QrjZlz2HRc7NjjkAo04KypjYS8GyesesA6VTBm0000000ekabeZjHBCJutG",
         "decoded": {
-            "proposal": 9007199254740993,
+            "proposal": 1099511627777,
             "values": {
                 "bools.0": false,
                 "ints.0": -300,

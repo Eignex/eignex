@@ -21,13 +21,15 @@ tasks.test {
     // The test compares the committed generated sources with what the committed schema yields.
     inputs.dir(sdkDirectory.dir("schema")).withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.dir(sdkDirectory.dir("kotlin/src/main")).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir(sdkDirectory.dir("typescript/src/generated")).withPathSensitivity(PathSensitivity.RELATIVE).optional()
+    inputs.dir(sdkDirectory.dir("typescript/test/generated")).withPathSensitivity(PathSensitivity.RELATIVE).optional()
 }
 
 tasks.register<JavaExec>("generateSdk") {
     group = "sdk"
-    description = "Regenerates every SDK's definition types from the model definition schema."
+    description = "Regenerates every SDK's definition types, and their typed examples, from sdk/schema."
     classpath = sourceSets.main.get().runtimeClasspath
     mainClass.set("com.eignex.sdk.codegen.MainKt")
-    args(sdkDirectory.file("schema/model-definition.json").asFile.path, sdkDirectory.asFile.path)
-    mustRunAfter(":updateModelSchema")
+    args(sdkDirectory.dir("schema").asFile.path, sdkDirectory.asFile.path)
+    mustRunAfter(":updateModelSchema", ":updateDefinitionExamples")
 }

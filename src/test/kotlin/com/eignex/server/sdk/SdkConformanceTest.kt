@@ -4,6 +4,7 @@ import com.eignex.sdk.model.ModelCatalog
 import com.eignex.server.model.ModelDefinition
 import com.eignex.server.model.StatisticResource
 import com.eignex.skema.SchemaJson
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -61,6 +62,22 @@ class SdkConformanceTest {
         for (definition in accepted) {
             assertEquals(shorthand(server(definition)), shorthand(server(sdk(definition))), definition.toString())
         }
+    }
+
+    /**
+     * Every accepted definition as written and as the server encodes it, which the other SDKs'
+     * types must accept. `./gradlew updateModelSchema` rewrites the committed file.
+     */
+    @Test
+    fun `committed definition examples match the accepted definitions`() {
+        val examples = JsonArray(accepted.map { definition ->
+            JsonObject(mapOf("definition" to definition, "canonical" to server(definition)))
+        })
+        val committed = File("sdk/schema/definition-examples.json")
+        if (System.getProperty("eignex.updateExamples") == "true") {
+            committed.writeText(Json { prettyPrint = true }.encodeToString(JsonArray.serializer(), examples) + "\n")
+        }
+        assertEquals(examples, Json.parseToJsonElement(committed.readText()), "${committed.path} is stale; run ./gradlew updateModelSchema")
     }
 
     @Test

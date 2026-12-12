@@ -62,7 +62,21 @@ tasks.test {
 
 val modelSchema = layout.projectDirectory.file("sdk/schema/model-definition.json")
 
+// Rewrites sdk/schema/definition-examples.json from the definitions the conformance test accepts.
+val updateDefinitionExamples = tasks.register<Test>("updateDefinitionExamples") {
+    group = "sdk"
+    description = "Regenerates the definition examples that the SDKs' types are checked against."
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    useJUnitPlatform()
+    jvmArgs(numericalJvmArgs)
+    filter { includeTestsMatching("*SdkConformanceTest.committed definition examples*") }
+    systemProperty("eignex.updateExamples", "true")
+    outputs.upToDateWhen { false }
+}
+
 tasks.register<JavaExec>("updateModelSchema") {
+    finalizedBy(updateDefinitionExamples)
     group = "sdk"
     description = "Regenerates the model definition JSON Schema and golden ticket vectors that the SDKs build on."
     classpath = sourceSets.main.get().runtimeClasspath
