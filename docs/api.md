@@ -13,11 +13,14 @@ It returns `201`, `{"id":"..."}` with a UUID model identifier, and a `Location` 
 | Request | Purpose |
 | --- | --- |
 | `GET /v1/models` | List model identifiers |
-| `GET /v1/models/{id}` | Read `definition`, `capabilities`, and `state` |
+| `GET /v1/models/{id}` | Read `definition`, `capabilities`, `state`, and the `ticket` layout |
 | `POST /v1/models/{id}/evaluate` | Check a supplied decision and evaluate its objective |
 | `POST /v1/models/{id}/recommend` | Return the best known decision |
+| `POST /v1/models/{id}/recommend/ticket` | Return the best known decision as a ticket |
 | `POST /v1/models/{id}/propose` | Select decisions to gather evidence |
+| `POST /v1/models/{id}/propose/ticket` | Select one decision as a ticket |
 | `POST /v1/models/{id}/observe` | Add an observation |
+| `POST /v1/models/{id}/observe/{ticket}` | Report the outcome of a ticket's decision |
 | `DELETE /v1/models/{id}/proposals/{proposal}` | Cancel a pending proposal of the default learner |
 | `POST /v1/models/{id}/reset` | Reset a standalone statistic or bandit |
 | `DELETE /v1/models/{id}` | Release the model |
@@ -284,6 +287,75 @@ Proposal IDs are issued in increasing order from 1. Feedback for or cancellation
 proposal returns `409` with `proposal_closed`, whether or not it is still listed; an ID
 the model never issued returns `404` with `unknown_proposal`. Batch proposals return `ready`,
 `partial`, or `unavailable`, with up to 64 proposals per request.
+
+## Tickets
+
+A ticket is one decision packed into a short string of digits and letters, for passing
+through URLs, file names or labels. Every model with a decision space or native problem
+makes them. `/propose/ticket` takes the same body as `/propose` but at most one proposal,
+and `/recommend/ticket` the same body as `/recommend`. Both answer with the ticket as
+`text/plain`, or `409` with `no_decision` when there is none to pack:
+
+```http
+POST /v1/models/{id}/propose/ticket
+Content-Type: application/json
+
+{"given":{"load":3}}
+```
+
+```text
+06uHZhg
+```
+
+Report the outcome with the ticket in the path and the rest of an observation in the body:
+
+```http
+POST /v1/models/{id}/observe/06uHZhg
+Content-Type: application/json
+
+{"values":{"latency":82.4}}
+```
+
+A ticket holds what feedback needs: under linear learning the decision's values, given
+context and statistical inputs; for the default learner also its proposal ID. The default
+learner takes feedback only for its own proposals, so a recommendation ticket is for reading.
+A malformed ticket, or one from another model, returns `400` with `invalid_ticket`.
+
+To read a ticket without the server, the model description's `ticket` field gives its layout:
+
+```json
+{"version":1,"check":40213,"columns":[
+  {"name":"workers","type":"int","role":"value","min":1,"max":8},
+  {"name":"load","type":"int","role":"given","min":1,"max":8}]}
+```
+
+The ticket and `check` above are illustrative. The SDKs decode with the layout, so callers
+see the decision as a proposal object and never the encoding. The layout packs:
+
+- A version byte, then the 16-bit `check`, which ties tickets to one model, most significant
+  byte first. The rest is a bit stream, most significant bit first, padded with zero bits to
+  a whole byte.
+- A bit saying whether a proposal ID follows, then the ID as a varint: 7-bit groups, low
+  first, each in a byte whose top bit says another follows.
+- For each `chosen` column, in order, a bit saying whether the caller gave it. Native columns
+  are `chosen`, since a request may pin any of them; other columns are `value` (under
+  `values`), `given` or `input` (under `inputs`, keyed `name.value`).
+- Each column's value, in order:
+  - `bool`: one bit.
+  - `int`: the offset from `min` in the fewest bits that hold `max - min`.
+  - `nominal`: the label's index in the fewest bits that hold the last index.
+  - `float`: an IEEE 754 binary64 value.
+  - `integer`: a native integer of any width, zigzag encoded (`2n` or `-2n - 1`) as a varint.
+    Decoders return it as a JSON number when it fits 64 bits and as a decimal string otherwise.
+  - `real`: a two-bit tag; 0 is a binary64 number, 1 a rational as text, and 2 a binary64
+    approximation (NaN for none) followed by the exact Klause real as compact JSON text, which
+    decodes to `{"exact":...,"approximation":...}`. Text is a varint byte length and UTF-8.
+
+Base62 turns the bytes into text, in blocks of 32 bytes. Each block is a big-endian number
+written in a fixed count of digits from `0-9a-zA-Z`: the fewest that hold any number of the
+block's bytes, increased where needed so that every block length has its own digit count.
+That is kencode's `Base62`. `sdk/schema/ticket-vectors.json` holds golden tickets that every
+decoder must reproduce.
 
 ## Statistics and bandits
 

@@ -21,6 +21,7 @@ val comboPin = "0.0.1-20261212.063930-34"
 
 dependencies {
     implementation("com.eignex:combo:$comboPin")
+    implementation("com.eignex:kencode:1.4.0")
     constraints {
         implementation("com.eignex:combo-jvm:$comboPin") { version { strictly(comboPin) } }
     }
@@ -54,14 +55,17 @@ configurations.configureEach {
 tasks.test {
     useJUnitPlatform()
     jvmArgs(numericalJvmArgs)
+    // Tests read the API reference's examples and the committed SDK schema and ticket vectors.
+    inputs.dir("docs").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir("sdk/schema").withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 val modelSchema = layout.projectDirectory.file("sdk/schema/model-definition.json")
 
 tasks.register<JavaExec>("updateModelSchema") {
     group = "sdk"
-    description = "Regenerates the model definition JSON Schema that the SDKs are generated from."
+    description = "Regenerates the model definition JSON Schema and golden ticket vectors that the SDKs build on."
     classpath = sourceSets.main.get().runtimeClasspath
     mainClass.set("com.eignex.server.model.ModelSchemaKt")
-    args(modelSchema.asFile.path)
+    args(modelSchema.asFile.path, layout.projectDirectory.file("sdk/schema/ticket-vectors.json").asFile.path)
 }

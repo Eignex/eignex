@@ -1,0 +1,178 @@
+[
+    {
+        "layout": {
+            "version": 1,
+            "check": 25262,
+            "columns": [
+                {
+                    "name": "cache",
+                    "type": "bool",
+                    "role": "value"
+                },
+                {
+                    "name": "workers",
+                    "type": "int",
+                    "role": "value",
+                    "min": 1,
+                    "max": 8
+                },
+                {
+                    "name": "load",
+                    "type": "int",
+                    "role": "given",
+                    "min": 1,
+                    "max": 8
+                }
+            ]
+        },
+        "ticket": "06uHZhg",
+        "decoded": {
+            "proposal": 1,
+            "values": {
+                "cache": true,
+                "workers": 6
+            },
+            "given": {
+                "load": 3
+            },
+            "inputs": {}
+        }
+    },
+    {
+        "layout": {
+            "version": 1,
+            "check": 52698,
+            "columns": [
+                {
+                    "name": "mode",
+                    "type": "nominal",
+                    "role": "value",
+                    "labels": [
+                        "fast",
+                        "safe",
+                        "lean"
+                    ]
+                },
+                {
+                    "name": "offset",
+                    "type": "int",
+                    "role": "value",
+                    "min": -40,
+                    "max": -10
+                },
+                {
+                    "name": "fixed",
+                    "type": "int",
+                    "role": "value",
+                    "min": 7,
+                    "max": 7
+                },
+                {
+                    "name": "ratio",
+                    "type": "float",
+                    "role": "value"
+                },
+                {
+                    "name": "demand",
+                    "type": "float",
+                    "role": "given"
+                },
+                {
+                    "name": "load.mean",
+                    "type": "float",
+                    "role": "input"
+                }
+            ]
+        },
+        "ticket": "05EMiblniiyMM3ecLu0r5nmFsnFHnqzJtWKRVe",
+        "decoded": {
+            "values": {
+                "mode": "lean",
+                "offset": -27,
+                "fixed": 7,
+                "ratio": 0.1
+            },
+            "given": {
+                "demand": -2.5E-12
+            },
+            "inputs": {
+                "load.mean": 4.25
+            }
+        }
+    },
+    {
+        "layout": {
+            "version": 1,
+            "check": 49543,
+            "columns": [
+                {
+                    "name": "bools.0",
+                    "type": "bool",
+                    "role": "chosen"
+                },
+                {
+                    "name": "ints.0",
+                    "type": "integer",
+                    "role": "chosen"
+                },
+                {
+                    "name": "ints.1",
+                    "type": "integer",
+                    "role": "chosen"
+                },
+                {
+                    "name": "ints.2",
+                    "type": "integer",
+                    "role": "chosen"
+                },
+                {
+                    "name": "reals.0",
+                    "type": "real",
+                    "role": "chosen"
+                },
+                {
+                    "name": "reals.1",
+                    "type": "real",
+                    "role": "chosen"
+                },
+                {
+                    "name": "reals.2",
+                    "type": "real",
+                    "role": "chosen"
+                },
+                {
+                    "name": "reals.3",
+                    "type": "real",
+                    "role": "chosen"
+                }
+            ]
+        },
+        "ticket": "0pOCUYemnYoa5NUx6Npd9n7WhTSOM6EPVTUnZBgOqHu000000034HKop7rue1II6kqXTyuevQcvj2KHlla1vMG000000000ekabeZjHBCJutG",
+        "decoded": {
+            "proposal": 9007199254740993,
+            "values": {
+                "bools.0": false,
+                "ints.0": -300,
+                "ints.2": 0,
+                "reals.0": 1.5,
+                "reals.2": {
+                    "exact": {
+                        "exp": "1"
+                    },
+                    "approximation": 2.718281828459045
+                }
+            },
+            "given": {
+                "ints.1": "-123456789012345678901234567890",
+                "reals.1": "1/3",
+                "reals.3": {
+                    "exact": {
+                        "pi": {}
+                    },
+                    "approximation": null
+                }
+            },
+            "inputs": {}
+        }
+    }
+]

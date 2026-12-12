@@ -7,6 +7,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
+import io.ktor.server.response.respondText
 import io.ktor.server.routing.*
 import kotlinx.serialization.json.*
 
@@ -23,11 +24,29 @@ internal fun Route.modelRoutes(state: ServerState) {
             val timestamp = call.request.queryParameters["timestampNanos"]?.let {
                 requireNotNull(it.toLongOrNull()) { "timestampNanos must be an integer" }
             } ?: epochNanos()
-            call.respond(state.models.access(call.resourceId()) { model, _ -> model.describe(timestamp) })
+            val id = call.resourceId()
+            call.respond(state.models.access(id) { model, _ -> model.describe(id, timestamp) })
         }
         post("/{id}/recommend") {
             val query = call.receive<ModelQuery>()
             call.respond(state.models.access(call.resourceId(), query.timeoutMillis) { model, control -> model.recommend(query, control) })
+        }
+        post("/{id}/recommend/ticket") {
+            val id = call.resourceId()
+            val query = call.receive<ModelQuery>()
+            call.respondText(state.models.access(id, query.timeoutMillis) { model, control -> model.recommendTicket(id, query, control) })
+        }
+        post("/{id}/propose/ticket") {
+            val id = call.resourceId()
+            val request = call.receive<JsonObject>()
+            val timeout = request["timeoutMillis"]?.jsonPrimitive?.longOrNull
+            call.respondText(state.models.access(id, timeout) { model, control -> model.proposeTicket(id, request, control) })
+        }
+        post("/{id}/observe/{ticket}") {
+            val id = call.resourceId()
+            val ticket = requireNotNull(call.parameters["ticket"])
+            val request = call.receive<JsonObject>()
+            call.respond(state.models.access(id) { model, control -> model.observeTicket(id, ticket, request, control) })
         }
         post("/{id}/evaluate") {
             val query = call.receive<ModelQuery>()

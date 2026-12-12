@@ -18,6 +18,9 @@ val sdkDirectory = rootProject.layout.projectDirectory.dir("sdk")
 tasks.test {
     useJUnitPlatform()
     systemProperty("sdk.directory", sdkDirectory.asFile.path)
+    // The test compares the committed generated sources with what the committed schema yields.
+    inputs.dir(sdkDirectory.dir("schema")).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir(sdkDirectory.dir("kotlin/src/main")).withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 tasks.register<JavaExec>("generateSdk") {
