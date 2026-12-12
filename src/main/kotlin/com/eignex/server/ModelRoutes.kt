@@ -40,7 +40,7 @@ internal fun Route.modelRoutes(state: ServerState) {
         }
         post("/{id}/observe") {
             val request = call.receive<JsonObject>()
-            call.respond(state.models.access(call.resourceId()) { model, _ -> model.observe(request) })
+            call.respond(state.models.access(call.resourceId()) { model, control -> model.observe(request, control) })
         }
         post("/{id}/reset") {
             call.respond(state.models.access(call.resourceId()) { model, _ -> model.reset() })

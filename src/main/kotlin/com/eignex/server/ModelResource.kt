@@ -71,7 +71,7 @@ internal class ModelResource(
         if (space != null || native != null) { add("evaluate"); add("recommend") }
         if (optimizer != null || stat?.canChoose == true) add("propose")
         if (optimizer != null || stat != null || definition.statistics.isNotEmpty()) add("observe")
-        if (optimizer != null) add("cancel")
+        if (optimizer != null && !optimizer.learnsLinearly) add("cancel")
         if (space == null && native == null && (stat != null || definition.statistics.isNotEmpty())) add("reset")
     }
 
@@ -86,7 +86,7 @@ internal class ModelResource(
             return buildJsonObject {
                 optimizer?.let { backend ->
                     put("observations", backend.observationCount)
-                    put("proposals", JsonArray(backend.trials.map { proposal(it, backend) }))
+                    if (!backend.learnsLinearly) put("proposals", JsonArray(backend.trials.map { proposal(it, backend) }))
                 }
                 stat?.let { put("stat", it.snapshot(0L)) }
                 if (definition.statistics.isNotEmpty()) put("statistics", statistics.snapshot(timestampNanos))
@@ -125,7 +125,10 @@ internal class ModelResource(
         optimizer?.let {
             val query = wireJson.decodeFromJsonElement<ModelQuery>(request)
             require(query.values.isEmpty()) { "propose accepts given, count, and timeoutMillis" }
-            val proposals = it.propose(learnedGiven(query.given), query.count, control).map { trial ->
+            val given = learnedGiven(query.given)
+            val proposals = if (it.learnsLinearly) {
+                it.sample(given, query.count, control).map { sample -> echoable(it.assignment(sample), requestContexts(query.given)) }
+            } else it.propose(given, query.count, control).map { trial ->
                 proposalContexts[trial.id] = requestContexts(query.given)
                 proposal(trial, it)
             }
@@ -141,7 +144,7 @@ internal class ModelResource(
         unsupported("propose")
     }
 
-    fun observe(request: JsonObject): JsonElement {
+    fun observe(request: JsonObject, control: OperationControl): JsonElement {
         revision++
         if ("statistic" in request) {
             val observation = wireJson.decodeFromJsonElement<StatisticalObservation>(request)
@@ -156,8 +159,20 @@ internal class ModelResource(
             val number = requireNotNull(value.takeUnless { it.isString }?.doubleOrNull?.takeIf { it.isFinite() }) {
                 "'$target' must be a finite number"
             }
-            it.complete(observation.proposal, number, observation.weight, observation.noiseVariance)
-            forgetClosed(observation.proposal, it)
+            if (it.learnsLinearly) {
+                require(observation.noiseVariance == null) { "linear learning does not accept noiseVariance" }
+                val proposal = requireNotNull(observation.proposal as? JsonObject) {
+                    "linear learning keeps no proposals: send the proposal object, not an identifier"
+                }
+                val (values, given) = echoed(proposal)
+                it.observe(values, given, number, observation.weight, control)
+                return snapshot()
+            }
+            val id = requireNotNull((observation.proposal as? JsonPrimitive)?.takeUnless { it.isString }?.longOrNull) {
+                "proposal must be a proposal identifier"
+            }
+            it.complete(id, number, observation.weight, observation.noiseVariance)
+            forgetClosed(id, it)
             return snapshot()
         }
         stat?.let { return it.update(request) }
@@ -165,7 +180,7 @@ internal class ModelResource(
     }
 
     fun cancel(proposal: Long): JsonElement {
-        optimizer?.let {
+        optimizer?.takeUnless { it.learnsLinearly }?.let {
             revision++
             it.cancel(proposal)
             forgetClosed(proposal, it)
@@ -250,12 +265,31 @@ internal class ModelResource(
         put("id", trial.id)
         val status = trial.status.name.lowercase()
         put("status", if (status == "completed") "observed" else status)
-        val allValues = backend.assignment(trial)
+        val allValues = backend.assignment(trial.sample)
         val givenNames = proposalContexts[trial.id] ?: contexts
         put("values", JsonObject(allValues.filterKeys { it in names && it !in givenNames }))
         put("given", JsonObject(allValues.filterKeys { it in givenNames && it !in definition.inputs }))
         for ((name, value) in boundInputs(allValues)) put(name, value)
         trial.reward?.let { put("observed", buildJsonObject { put(definition.objective!!.name, it) }) }
+    }
+
+    /** A linear proposal: its configuration and context, which feedback echoes since nothing is retained. */
+    private fun echoable(allValues: JsonObject, givenNames: Set<String>): JsonObject = buildJsonObject {
+        put("values", JsonObject(allValues.filterKeys { it in names && it !in givenNames }))
+        put("given", JsonObject(allValues.filterKeys { it in givenNames && it !in definition.inputs }))
+        for ((name, value) in boundInputs(allValues)) put(name, value)
+    }
+
+    /** Decision values and full context of an [echoable] proposal, statistical inputs as they were bound. */
+    private fun echoed(proposal: JsonObject): Pair<JsonObject, JsonObject> {
+        val values = requireNotNull(proposal["values"] as? JsonObject) { "proposal must carry its values" }
+        val given = proposal["given"]?.let { requireNotNull(it as? JsonObject) { "proposal given must be an object" } } ?: JsonObject(emptyMap())
+        val inputs = proposal["inputs"]?.let { requireNotNull(it as? JsonObject) { "proposal inputs must be an object" } } ?: JsonObject(emptyMap())
+        validateGiven(given)
+        require(values.keys == names - requestContexts(given)) { "proposal values must assign every decision variable" }
+        val keys = definition.inputs.mapValues { (name, input) -> "$name.${input.value}" }
+        require(inputs.keys == keys.values.toSet()) { "proposal inputs must bind every statistical input" }
+        return values to JsonObject(given + keys.mapValues { inputs.getValue(it.value) })
     }
 
     private fun unsupported(operation: String): Nothing =

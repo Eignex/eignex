@@ -8,7 +8,6 @@ import com.eignex.combo.bo.LocalAndRandomSearch
 import com.eignex.combo.bo.OutcomeSpec
 import com.eignex.combo.bo.SearchTransform
 import com.eignex.combo.bo.Trial
-import com.eignex.combo.bo.TrialOptimizer
 import com.eignex.combo.bo.TrialStatus
 import com.eignex.combo.decisions.BanditSample
 import com.eignex.combo.decisions.CompiledDecisionSpace
@@ -229,7 +228,8 @@ internal class OptimizerResource private constructor(
             },
         )
     }
-    private val optimizer: TrialOptimizer = linear ?: requireNotNull(forest)
+    /** Whether outcomes train a linear posterior, which keeps nothing per proposal. */
+    val learnsLinearly: Boolean get() = linear != null
 
     val observationCount: Long get() = linear?.observationCount ?: requireNotNull(forest).store.revision
 
@@ -280,31 +280,64 @@ internal class OptimizerResource private constructor(
         linearSession?.close()
     }
 
+    /** Reserve up to [count] forest trials under [given]; linear learning proposes through [sample]. */
     fun propose(given: JsonObject, count: Int, control: OperationControl): com.eignex.combo.bo.TrialBatch {
         val context = readContext(space, given)
         activeControl = control
-        return try { optimizer.suggest(count, context) } finally { activeControl = null }
+        return try { forestFor().suggest(count, context) } finally { activeControl = null }
     }
 
-    /** Trials the optimizer still tracks: every pending one, and closed ones only while the optimizer keeps them. */
-    val trials: List<Trial> get() = optimizer.trials
-    fun assignment(trial: Trial): JsonObject = values(space.coordinates, entries, trial.sample.sample)
+    /** Up to [count] distinct linear proposals under [given], none of which the optimizer keeps. */
+    fun sample(given: JsonObject, count: Int, control: OperationControl): List<BanditSample> {
+        val context = readContext(space, given)
+        activeControl = control
+        return try { linearFor().propose(count, context) } finally { activeControl = null }
+    }
+
+    /**
+     * Train linear learning on the configuration [input] under [given], the context it was proposed
+     * for. The configuration must satisfy the constraints under that context.
+     */
+    fun observe(input: JsonObject, given: JsonObject, value: Double, weight: Double, control: OperationControl) {
+        val linear = linearFor()
+        val context = readContext(space, given)
+        val result = checkedAssignment(
+            space.coordinates, entries, JsonObject(input + given),
+            BacktrackParams(maxDecisions = budget.decisions, cancellation = control.cancellation),
+        )
+        control.checkpoint()
+        val sample = when (result) {
+            is SolveResult.Sat -> BanditSample(result.assignment)
+            is SolveResult.Unsat -> throw ApiException(
+                HttpStatusCode.BadRequest, "infeasible_proposal", "the proposal violates the model's constraints",
+            )
+            is SolveResult.Unknown -> throw ApiException(
+                HttpStatusCode.UnprocessableEntity, "unverified_proposal", "the proposal could not be checked within the solver budget",
+            )
+        }
+        linear.observe(sample, context, value, weight)
+    }
+
+    /** Forest trials the optimizer still tracks: every pending one, and closed ones until a restart. */
+    val trials: List<Trial> get() = forest?.trials.orEmpty()
+    fun assignment(sample: BanditSample): JsonObject = values(space.coordinates, entries, sample.sample)
 
     fun complete(id: Long, value: Double, weight: Double, noiseVariance: Double?) {
         pending(id)
-        optimizer.complete(id, value, weight, noiseVariance)
+        forestFor().complete(id, value, weight, noiseVariance)
     }
 
     fun cancel(id: Long) {
         pending(id)
-        optimizer.cancel(id)
+        forestFor().cancel(id)
     }
 
     private fun pending(id: Long) {
-        val trial = optimizer.trials.firstOrNull { it.id == id }
+        val forest = forestFor()
+        val trial = forest.trials.firstOrNull { it.id == id }
         if (trial?.status == TrialStatus.Pending) return
         // Identifiers are issued in order, so an untracked one below the next identifier was closed and forgotten.
-        if (trial != null || id in 1 until optimizer.nextTrialId) {
+        if (trial != null || id in 1 until forest.nextTrialId) {
             throw ApiException(HttpStatusCode.Conflict, "proposal_closed", "proposal is already closed")
         }
         throw ApiException(HttpStatusCode.NotFound, "unknown_proposal", "unknown proposal")
@@ -319,7 +352,7 @@ internal class OptimizerResource private constructor(
         is OptimizerState.Linear -> linearFor().validateState(state.state)
     }
 
-    /** Replace history, posterior, pending trials and outcome statistic with [state]; a mismatch changes nothing. */
+    /** Replace history or posterior, forest pending trials and outcome statistic with [state]; a mismatch changes nothing. */
     fun restoreState(state: OptimizerState) = when (state) {
         is OptimizerState.Forest -> forestFor().restoreState(state.state)
         is OptimizerState.Linear -> linearFor().restoreState(state.state)
@@ -338,10 +371,7 @@ internal class OptimizerResource private constructor(
         val ints = coordinates.intVarIdByName.entries.associate { (name, id) -> id to name }
         val reals = coordinates.realHandles.mapValues { it.value.name }
         fun name(names: Map<Int, String>, id: Int) = requireNotNull(names[id]) { "unknown native column $id" }
-        val pending = when (state) {
-            is OptimizerState.Forest -> state.state.pending
-            is OptimizerState.Linear -> state.state.pending
-        }
+        val pending = (state as? OptimizerState.Forest)?.state?.pending.orEmpty()
         return pending.associate { trial ->
             val context = trial.context
             trial.id to (context.nativeBools.keys.map { name(bools, it) } + context.nativeInts.keys.map { name(ints, it) } +

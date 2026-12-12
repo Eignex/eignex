@@ -398,4 +398,7 @@ internal suspend fun HttpClient.proposals(id: UUID, body: String = "{}"): JsonAr
     return response.objectBody().getValue("proposals").jsonArray
 }
 internal suspend fun HttpResponse.objectBody(): JsonObject = wireJson.parseToJsonElement(bodyAsText()).jsonObject
+/** What feedback names a proposal by: its identifier when the model keeps it, otherwise the proposal itself. */
+internal fun JsonObject.reference(): JsonElement = this["id"] ?: this
+
 internal suspend fun HttpResponse.stateBody(): JsonObject = objectBody().getValue("state").jsonObject

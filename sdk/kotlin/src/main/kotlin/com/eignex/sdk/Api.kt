@@ -68,7 +68,10 @@ public data class Proposals(
     val proposals: List<Proposal>,
 )
 
-/** One decision to try; bandit arms have no [id], as they reserve nothing. */
+/**
+ * One decision to try. Only the default learner keeps its proposals, so only its proposals have an
+ * [id]; linear learning and bandit arms reserve nothing, and feedback echoes the proposal itself.
+ */
 @Serializable
 public data class Proposal(
     val id: ProposalId? = null,
@@ -76,6 +79,8 @@ public data class Proposal(
     val status: String? = null,
     val values: JsonObject,
     val given: JsonObject? = null,
+    /** Statistical inputs as bound when proposed, keyed `name.value`. */
+    val inputs: JsonObject? = null,
     val observed: JsonObject? = null,
 )
 

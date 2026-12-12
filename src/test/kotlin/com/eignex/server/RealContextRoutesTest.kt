@@ -59,9 +59,8 @@ class RealContextRoutesTest {
             })
             client.send("$base/observe", """{"statistic":"demand","observation":{"value":6.5}}""")
             for (proposal in proposals.reversed()) {
-                val id = proposal.getValue("id").jsonPrimitive.long
                 assertEquals(HttpStatusCode.OK, client.send("$base/observe", """
-                    {"proposal":$id,"values":{"reward":10}}
+                    {"proposal":${proposal.reference()},"values":{"reward":10}}
                 """.trimIndent()).status)
             }
             val recommendation = client.send("$base/recommend", "{}")
@@ -71,7 +70,7 @@ class RealContextRoutesTest {
             assertTrue(body.getValue("values").jsonObject.getValue("workers").jsonPrimitive.double >= 4.5)
             val state = client.get(base).stateBody()
             assertEquals(2, state.getValue("observations").jsonPrimitive.int)
-            assertTrue(state.getValue("proposals").jsonArray.all {
+            assertTrue(state["proposals"]?.jsonArray.orEmpty().all {
                 it.jsonObject.getValue("inputs").jsonObject.getValue("load.mean").jsonPrimitive.double == 2.5
             })
         }

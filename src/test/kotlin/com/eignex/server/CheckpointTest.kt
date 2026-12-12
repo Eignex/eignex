@@ -46,9 +46,12 @@ class CheckpointTest {
 
     private fun server(storage: ModelStorage) = TestApplication { application { resourceApi(ServerState(storage = storage)) } }
 
-    private suspend fun HttpClient.observe(model: UUID, proposal: JsonElement): HttpResponse {
-        val workers = proposal.jsonObject.getValue("values").jsonObject.getValue("workers").jsonPrimitive.int
-        return observe(model, proposal.jsonObject.getValue("id").jsonPrimitive.long, 3.0 * workers - 0.25 * workers * workers)
+    /** Report a proposal's outcome by its identifier when the model keeps it, otherwise by echoing it. */
+    private suspend fun HttpClient.observe(model: UUID, proposal: JsonElement, reward: Double? = null): HttpResponse {
+        val workers = (proposal as? JsonObject)?.get("values")?.jsonObject?.get("workers")?.jsonPrimitive?.int
+        val value = reward ?: workers?.let { 3.0 * it - 0.25 * it * it } ?: 1.0
+        val id = (proposal as? JsonObject)?.reference() ?: proposal
+        return send("/v1/models/$model/observe", """{"proposal":$id,"values":{"reward":$value}}""")
     }
 
     private suspend fun HttpClient.observe(model: UUID, proposal: Long, reward: Double = 1.0): HttpResponse =
@@ -195,8 +198,6 @@ class CheckpointTest {
             assertEquals(HttpStatusCode.OK, twin.client.observe(twinId, proposal).status)
         }
         val pending = proposals.last()
-        val ids = proposals.map { it.jsonObject.getValue("id").jsonPrimitive.long }
-        val closed = ids.first()
         val issued = app.client.get("/v1/models/$id").stateBody()
         app.stop()
 
@@ -204,11 +205,14 @@ class CheckpointTest {
         val restored = app.client.get("/v1/models/$id").stateBody()
         assertEquals(issued["observations"], restored["observations"])
         assertEquals(issued["stat"], restored["stat"])
-        assertEquals(listOf(pending), restored.getValue("proposals").jsonArray.toList())
+        // A restart keeps only pending forest proposals; linear learning lists none.
+        assertEquals(
+            issued["proposals"]?.jsonArray?.filter { it.jsonObject["status"]?.jsonPrimitive?.content == "pending" },
+            restored["proposals"]?.jsonArray?.toList(),
+        )
         assertClose(twin.client.estimates(twinId), app.client.estimates(id))
-        assertEquals(HttpStatusCode.Conflict to "proposal_closed", app.client.errorCode(app.client.observe(id, closed)))
-        assertEquals(HttpStatusCode.NotFound to "unknown_proposal", app.client.errorCode(app.client.observe(id, ids.max() + 1)))
 
+        // A proposal made before the restart still takes its outcome after it.
         assertEquals(HttpStatusCode.OK, app.client.observe(id, pending).status)
         assertEquals(HttpStatusCode.OK, twin.client.observe(twinId, pending).status)
         assertClose(twin.client.estimates(twinId), app.client.estimates(id))
@@ -216,8 +220,6 @@ class CheckpointTest {
             twin.client.send("/v1/models/$twinId/recommend", """{"given":{"load":2}}""").objectBody()["values"],
             app.client.send("/v1/models/$id/recommend", """{"given":{"load":2}}""").objectBody()["values"],
         )
-        val next = app.client.proposals(id, """{"given":{"load":2}}""").single().jsonObject.getValue("id").jsonPrimitive.long
-        assertEquals(ids.max() + 1, next)
         app.stop()
         twin.stop()
     }
@@ -229,20 +231,72 @@ class CheckpointTest {
     fun `a linear learned model continues after a restart`() = continuesAfterRestart(linear)
 
     @Test
-    fun `closed and never issued proposals are told apart before a restart`() {
-        for (learning in listOf("", linear)) testApplication {
-            application { resourceApi() }
-            val id = client.model(learned(learning)).id
-            val proposals = client.proposals(id, """{"count":2,"given":{"load":2}}""").map { it.jsonObject.getValue("id").jsonPrimitive.long }
-            client.observe(id, proposals[0])
-            assertEquals(HttpStatusCode.OK, client.delete("/v1/models/$id/proposals/${proposals[1]}").status)
-            for (proposal in proposals) {
-                assertEquals(HttpStatusCode.Conflict to "proposal_closed", client.errorCode(client.observe(id, proposal)))
-            }
-            for (proposal in listOf(0L, proposals.max() + 1)) {
-                assertEquals(HttpStatusCode.NotFound to "unknown_proposal", client.errorCode(client.observe(id, proposal)))
-            }
+    fun `forest proposals keep their identifiers across a restart`() {
+        val storage = CountingStorage()
+        lateinit var id: UUID
+        lateinit var ids: List<Long>
+        restarted(storage) {
+            id = client.model(learned("")).id
+            ids = client.proposals(id, """{"count":2,"given":{"load":2}}""").map { it.jsonObject.getValue("id").jsonPrimitive.long }
+            client.observe(id, JsonPrimitive(ids[0]))
         }
+        restarted(storage) {
+            assertEquals(listOf(ids[1]), client.get("/v1/models/$id").stateBody().getValue("proposals").jsonArray.map {
+                it.jsonObject.getValue("id").jsonPrimitive.long
+            })
+            assertEquals(HttpStatusCode.Conflict to "proposal_closed", client.errorCode(client.observe(id, JsonPrimitive(ids[0]))))
+            assertEquals(HttpStatusCode.NotFound to "unknown_proposal", client.errorCode(client.observe(id, JsonPrimitive(ids.max() + 1))))
+            val next = client.proposals(id, """{"given":{"load":2}}""").single().jsonObject.getValue("id").jsonPrimitive.long
+            assertEquals(ids.max() + 1, next)
+        }
+    }
+
+    @Test
+    fun `closed and never issued proposals are told apart before a restart`() = testApplication {
+        application { resourceApi() }
+        val id = client.model(learned("")).id
+        val proposals = client.proposals(id, """{"count":2,"given":{"load":2}}""").map { it.jsonObject.getValue("id").jsonPrimitive.long }
+        client.observe(id, JsonPrimitive(proposals[0]))
+        assertEquals(HttpStatusCode.OK, client.delete("/v1/models/$id/proposals/${proposals[1]}").status)
+        for (proposal in proposals) {
+            assertEquals(HttpStatusCode.Conflict to "proposal_closed", client.errorCode(client.observe(id, JsonPrimitive(proposal))))
+        }
+        for (proposal in listOf(0L, proposals.max() + 1)) {
+            assertEquals(HttpStatusCode.NotFound to "unknown_proposal", client.errorCode(client.observe(id, JsonPrimitive(proposal))))
+        }
+    }
+
+    @Test
+    fun `linear proposals have no identifiers and the model keeps none of them`() = testApplication {
+        application { resourceApi() }
+        val id = client.model(learned(linear)).id
+        val proposals = client.proposals(id, """{"count":2,"given":{"load":2}}""")
+        assertTrue(proposals.all { "id" !in it.jsonObject && "status" !in it.jsonObject })
+        val described = client.get("/v1/models/$id").objectBody()
+        assertTrue("proposals" !in described.getValue("state").jsonObject)
+        assertTrue("cancel" !in described.getValue("capabilities").jsonArray.map { it.jsonPrimitive.content })
+        assertEquals(HttpStatusCode.BadRequest, client.observe(id, JsonPrimitive(1)).status)
+        assertEquals(HttpStatusCode.BadRequest, client.delete("/v1/models/$id/proposals/1").status)
+
+        // The same proposal may be observed more than once; each observation trains the posterior.
+        repeat(2) { assertEquals(HttpStatusCode.OK, client.observe(id, proposals[0]).status) }
+        assertEquals(2, client.get("/v1/models/$id").stateBody().getValue("observations").jsonPrimitive.int)
+    }
+
+    @Test
+    fun `an echoed linear proposal must be a feasible complete configuration`() = testApplication {
+        application { resourceApi() }
+        val id = client.model(learned(linear)).id
+        val infeasible = Json.parseToJsonElement("""{"values":{"workers":1},"given":{"load":2}}""")
+        assertEquals(HttpStatusCode.BadRequest to "infeasible_proposal", client.errorCode(client.observe(id, infeasible)))
+        for (proposal in listOf(
+            """{"values":{"workers":3}}""",
+            """{"values":{},"given":{"load":2}}""",
+            """{"values":{"workers":3,"other":1},"given":{"load":2}}""",
+        )) {
+            assertEquals(HttpStatusCode.BadRequest, client.observe(id, Json.parseToJsonElement(proposal)).status, proposal)
+        }
+        assertEquals(0, client.get("/v1/models/$id").stateBody().getValue("observations").jsonPrimitive.int)
     }
 
     @Test
@@ -253,7 +307,7 @@ class CheckpointTest {
         val state = ServerState(storage = storage)
         testApplication {
             application { resourceApi(state) }
-            id = client.model(learned(linear)).id
+            id = client.model(learned("")).id
             proposal = client.proposals(id, """{"given":{"load":2}}""").single().jsonObject.getValue("id").jsonPrimitive.long
             runBlocking { state.checkpoint() }
             client.delete("/v1/models/$id/proposals/$proposal")
@@ -261,7 +315,7 @@ class CheckpointTest {
             assertEquals(2, storage.saves)
         }
         restarted(storage) {
-            assertEquals(HttpStatusCode.Conflict to "proposal_closed", client.errorCode(client.observe(id, proposal)))
+            assertEquals(HttpStatusCode.Conflict to "proposal_closed", client.errorCode(client.observe(id, JsonPrimitive(proposal))))
             assertTrue(client.get("/v1/models/$id").stateBody().getValue("proposals").jsonArray.isEmpty())
         }
     }
@@ -297,7 +351,7 @@ class CheckpointTest {
     }
 
     @Test
-    fun `a pending native proposal keeps its given columns after a restart`() {
+    fun `a native proposal keeps its given columns after a restart`() {
         for (learning in listOf("", """, "learning":{"regression":{"bayesianRegression":{"featureSize":2}},"posterior":"multivariateGaussian"}""")) {
             val storage = CountingStorage()
             lateinit var id: UUID
@@ -310,9 +364,10 @@ class CheckpointTest {
                 proposal = client.proposals(id, """{"given":{"reals.0":0.5}}""").single()
             }
             restarted(storage) {
-                assertEquals(listOf(proposal), client.get("/v1/models/$id").stateBody().getValue("proposals").jsonArray.toList())
-                val id0 = proposal.jsonObject.getValue("id").jsonPrimitive.long
-                assertEquals(HttpStatusCode.OK, client.observe(id, id0).status)
+                if (learning.isEmpty()) {
+                    assertEquals(listOf(proposal), client.get("/v1/models/$id").stateBody().getValue("proposals").jsonArray.toList())
+                }
+                assertEquals(HttpStatusCode.OK, client.observe(id, proposal).status)
             }
         }
     }

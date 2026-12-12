@@ -18,7 +18,7 @@ It returns `201`, `{"id":"..."}` with a UUID model identifier, and a `Location` 
 | `POST /v1/models/{id}/recommend` | Return the best known decision |
 | `POST /v1/models/{id}/propose` | Select decisions to gather evidence |
 | `POST /v1/models/{id}/observe` | Add an observation |
-| `DELETE /v1/models/{id}/proposals/{proposal}` | Cancel a pending proposal |
+| `DELETE /v1/models/{id}/proposals/{proposal}` | Cancel a pending proposal of the default learner |
 | `POST /v1/models/{id}/reset` | Reset a standalone statistic or bandit |
 | `DELETE /v1/models/{id}` | Release the model |
 
@@ -56,7 +56,8 @@ the supplied columns under `given` and the others under `values`.
 To learn a measured objective over exactly the same problem, replace `objective`
 with `{"maximize":"reward"}` and add `"outcome":"reward"`. `/propose` and
 `/observe` then use the existing forest learner and retained proposal lifecycle.
-The existing `learning` configuration also supports the native linear learner.
+The existing `learning` configuration also supports the native linear learner, whose
+feedback echoes the proposal with its native `values` and `given` columns.
 Native constraints always remain attached during proposal search.
 
 A named statistic can supply an existing numeric column directly:
@@ -104,7 +105,8 @@ constraints. Unsupported symbolic optimization or factor encodings retain
 `unknown`; exact satisfaction can still return a feasible witness.
 
 Learned numerical features and predictions use Double approximations. Native
-candidate generation and retained proposal contexts preserve exact solver witnesses.
+candidate generation, retained proposal contexts and echoed linear proposals preserve
+exact solver witnesses.
 Exact matching and proposal identity never use the feature approximation.
 
 ## A moving average
@@ -250,13 +252,26 @@ Content-Type: application/json
 {"proposal":1,"values":{"latency":82.4}}
 ```
 
-Feedback may arrive out of order. The server retains the original decision and
+Feedback may arrive out of order. The default learner retains the original decision and
 context, records feedback once, and updates the optional statistic. Model state
 contains `observations`, `proposals`, and the optional `stat` snapshot. `proposals`
-lists every pending proposal. The default learner also lists closed proposals until the
-server restarts; linear learning drops a proposal from the list once it closes.
+lists every pending proposal, and closed proposals until the server restarts.
 Observation requests can also supply positive finite `weight` and nonnegative
 finite `noiseVariance`.
+
+Linear learning keeps nothing per proposal. Its proposals have no `id` or `status`, its
+state has no `proposals`, and it does not offer `cancel`. Feedback echoes the proposal
+object in place of its ID, with its `values`, `given` and any `inputs`:
+
+```json
+{"proposal":{"values":{"workers":3},"given":{"load":2}},"values":{"latency":82.4}}
+```
+
+The server checks that the echoed configuration assigns every decision variable and
+satisfies the constraints under its context, then trains on it. An infeasible one
+returns `400` with `infeasible_proposal`, and one the solver budget cannot check returns
+`422` with `unverified_proposal`. Since nothing is retained, the same proposal can be
+observed more than once, and any feasible configuration can be reported, proposed or not.
 
 Use `/recommend` with the same `given` shape as a known objective. Its result has
 `status: "estimated"` and `objective: {"name":"latency","estimate":...}`.
@@ -264,8 +279,8 @@ Use `/recommend` with the same `given` shape as a known objective. Its result ha
 These operations require at least one observation; otherwise they return `409`
 with `insufficient_evidence`. Estimates do not claim proven optimality.
 
-Cancel a proposal to release its reservation without adding evidence. Proposal IDs
-are issued in increasing order from 1. Feedback for or cancellation of a closed
+Cancel a default-learner proposal to release its reservation without adding evidence.
+Proposal IDs are issued in increasing order from 1. Feedback for or cancellation of a closed
 proposal returns `409` with `proposal_closed`, whether or not it is still listed; an ID
 the model never issued returns `404` with `unknown_proposal`. Batch proposals return `ready`,
 `partial`, or `unavailable`, with up to 64 proposals per request.
@@ -454,13 +469,15 @@ value appears as `"inputs":{"load.mean":4}` in the result.
 
 Each request reads one snapshot per statistic, and every proposal in its batch
 uses the same resolved context. Linear proposals draw a coefficient vector once
-per proposal and optimize under that draw. Outstanding reservations are excluded;
-when exclusions are present, selection ranks a bounded pool of feasible candidates.
+per proposal and optimize under that draw. Proposals within one batch are distinct;
+when earlier batch members are excluded, selection ranks a bounded pool of feasible
+candidates. Separate requests may repeat a proposal.
 Recommendations optimize the posterior mean. Both use the existing native linear
 feature projection, including context interactions.
 
-Feedback trains on the proposal's retained context, even if statistics changed
-before the reward arrived. Reading or updating a statistic does not reset the
+Feedback trains on the proposal's own context, even if statistics changed
+before the reward arrived: the default learner retains it, and linear feedback echoes
+the proposal's `inputs`, which must bind every statistical input. Reading or updating a statistic does not reset the
 learner or add a reward observation. Statistical input values are never sampled by
 the coefficient policy. They remain pinned in constraints as well as predictions.
 
@@ -470,7 +487,7 @@ continuous reals and accept any value within their bounds. Values outside the
 domain return `400` without issuing a proposal; retained real coordinates accept
 fractional values unchanged. Linear feedback accepts weights
 but rejects per-observation `noiseVariance`, which the native linear update API
-does not support. Closed proposals continue to reject repeated feedback.
+does not support.
 
 ## Solver settings
 
@@ -562,13 +579,14 @@ inspect model state before retrying feedback.
 Every checkpoint interval, and on shutdown, the server saves the state of each model's
 statistics, bandits and learned optimizer that changed since the last checkpoint. A restored
 model continues from that state up to floating-point rounding, with fresh randomness. Updates
-after the last checkpoint are lost on a crash. For an observed objective the saved state holds
-the pending proposals with their decisions and context, the next proposal ID and the outcome
-statistic. Saved pending proposals can still be observed or cancelled after a restart, and
-new proposals continue from the saved next ID. A proposal issued after the last checkpoint is
-lost on a crash, and its ID can be issued again. The default learner also saves every observation, since it
-refits from them. Linear learning saves only its regression posterior and an observation
-count, so its state does not grow with feedback. Exact real coordinates and contexts are
+after the last checkpoint are lost on a crash. For the default learner the saved state holds
+the pending proposals with their decisions and context, the next proposal ID, the outcome
+statistic and every observation, since it refits from them. Saved pending proposals can still
+be observed or cancelled after a restart, and new proposals continue from the saved next ID. A
+proposal issued after the last checkpoint is lost on a crash, and its ID can be issued again.
+Linear learning saves only its regression posterior, an observation count and the outcome
+statistic, so its state does not grow with feedback, and any proposal can be observed after a
+restart. Exact real coordinates and contexts are
 saved as their nearest `Double`. Closed proposals are not saved. The
 only storage so far keeps everything in memory, so state is still lost on restart until a
 durable backend lands. The server has no authentication

@@ -33,7 +33,7 @@ sealed interface OptimizerState {
     @SerialName("forest")
     data class Forest(val state: BayesianOptimizerState) : OptimizerState
 
-    /** Linear learning: its regression posterior, pending trials and outcome statistic, but no history. */
+    /** Linear learning: its regression posterior and outcome statistic, with no history or proposals. */
     @Serializable
     @SerialName("linear")
     data class Linear(val state: LinearTrialOptimizerState) : OptimizerState
