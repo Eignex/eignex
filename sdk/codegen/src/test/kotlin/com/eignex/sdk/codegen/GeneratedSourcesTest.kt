@@ -9,7 +9,7 @@ class GeneratedSourcesTest {
 
     @Test
     fun `committed sdk sources match the schema`() {
-        for ((directory, files) in generate(File(sdk, "schema/model-definition.json"))) {
+        for ((directory, files) in generate(File(sdk, "schema"))) {
             val committed = File(sdk, directory).listFiles().orEmpty().filter { it.isFile }
                 .associate { it.name to it.readText() }
             assertEquals(files.keys, committed.keys, "$directory is stale; run ./gradlew generateSdk")

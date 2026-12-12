@@ -1,7 +1,7 @@
 # SDKs
 
-Clients for the Eignex server. Each SDK mirrors the model definition, the body of
-`POST /v1/models`, as its own types and depends on none of Combo, Klause or Kumulant.
+Clients for the Eignex server in Kotlin and TypeScript. Each SDK mirrors the model definition,
+the body of `POST /v1/models`, as its own types and depends on none of Combo, Klause or Kumulant.
 
 ## How the definition types are made
 
@@ -9,6 +9,10 @@ Clients for the Eignex server. Each SDK mirrors the model definition, the body o
 server generates it from its own serializers, so it covers the embedded Combo, Kumulant and
 Klause vocabularies. Each alternative of a vocabulary carries an `x-eignex-node` annotation:
 its class, wire key, payload shape and operand names.
+
+`schema/definition-examples.json` holds every definition the server accepts among the API
+reference's examples and the route tests, as written and as the server encodes it. Each SDK's
+types are checked against them.
 
 `codegen` reads the schema and writes each SDK's definition types. A library can split one
 wire key over several classes and pick one by payload, such as Kumulant's wrappers by the kind
@@ -57,3 +61,34 @@ val packed = Tickets.decode(ticket, model)
 Its own tests decode the golden ticket vectors. Its other tests run in the server build: every definition among the API reference's examples and
 the route tests must reach the same server model through the SDK types, and the client runs
 each kind of model against the server in-process.
+
+## TypeScript
+
+`typescript` is an ES module with no runtime dependencies; it needs a global `fetch` (Node 18
+or later, or a browser). Its definition types describe the wire JSON itself, so a definition is
+a plain object literal that the compiler checks:
+
+```ts
+const eignex = new EignexClient("http://localhost:8080");
+const id = await eignex.createModel({
+    space: {
+        variables: { workers: { int: [1, 8] } },
+        context: { load: { int: [1, 8] } },
+        constraints: { capacity: { ge: [{ ref: "workers" }, { ref: "load" }] } },
+    },
+    outcome: "latency",
+    objective: { minimize: "latency" },
+});
+const ticket = await eignex.proposeTicket(id, { given: { load: 3 } });
+const decision = decodeTicket(ticket, await eignex.getModel(id));
+await eignex.observeTicket(id, ticket, { latency: 82.4 });
+```
+
+Decoded integers beyond 2^53 are decimal strings, so they stay exact.
+
+```sh
+cd sdk/typescript
+npm ci
+npm test                                     # compiles, type-checks the examples, decodes the vectors
+EIGNEX_URL=http://localhost:8080 npm test    # also runs the client against a live server
+```

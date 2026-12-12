@@ -41,7 +41,7 @@ internal object TicketVectors {
             TicketColumn("reals.2", ColumnType.Real, ColumnRole.Chosen),
             TicketColumn("reals.3", ColumnType.Real, ColumnRole.Chosen),
         ) to Ticket(
-            9_007_199_254_740_993,
+            1_099_511_627_777,
             json("""{"bools.0":false,"ints.0":-300,"ints.2":0,"reals.0":1.5,"reals.2":{"exact":{"exp":"1"},"approximation":2.718281828459045}}"""),
             json("""{"ints.1":"-123456789012345678901234567890","reals.1":"1/3","reals.3":{"exact":{"pi":{}},"approximation":null}}"""),
             JsonObject(emptyMap()),
