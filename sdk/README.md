@@ -1,6 +1,6 @@
 # SDKs
 
-Clients for the Eignex server in Kotlin and TypeScript. Each SDK mirrors the model definition,
+Clients for the Eignex server in Kotlin, TypeScript and Python. Each SDK mirrors the model definition,
 the body of `POST /v1/models`, as its own types and depends on none of Combo, Klause or Kumulant.
 
 ## How the definition types are made
@@ -91,4 +91,34 @@ cd sdk/typescript
 npm ci
 npm test                                     # compiles, type-checks the examples, decodes the vectors
 EIGNEX_URL=http://localhost:8080 npm test    # also runs the client against a live server
+```
+
+## Python
+
+`python` is the `eignex` package for Python 3.11 or later, with no runtime dependencies. Its
+definition types are `TypedDict`s and type aliases that describe the wire JSON, so a definition
+is a plain dict that `json.dumps` sends unchanged and mypy or another type checker verifies:
+
+```python
+eignex = EignexClient("http://localhost:8080")
+model = eignex.create_model({
+    "space": {
+        "variables": {"workers": {"int": [1, 8]}},
+        "context": {"load": {"int": [1, 8]}},
+        "constraints": {"capacity": {"ge": [{"ref": "workers"}, {"ref": "load"}]}},
+    },
+    "outcome": "latency",
+    "objective": {"minimize": "latency"},
+})
+ticket = eignex.propose_ticket(model, {"given": {"load": 3}})
+decision = decode_ticket(ticket, eignex.get_model(model))
+eignex.observe_ticket(model, ticket, {"latency": 82.4})
+```
+
+```sh
+cd sdk/python
+pip install -e '.[dev]'
+mypy                                                          # type-checks the SDK and the examples
+python -m unittest discover -s tests -t .                     # decodes the vectors
+EIGNEX_URL=http://localhost:8080 python -m unittest discover -s tests -t .   # also runs the client
 ```
