@@ -12,6 +12,11 @@ import com.eignex.server.model.ModelStatistics
 import com.eignex.server.model.StatisticResource
 import com.eignex.server.model.SolverBudget
 import com.eignex.server.model.StatisticalObservation
+import com.eignex.klause.model.BoolSpec
+import com.eignex.klause.model.FloatSpec
+import com.eignex.klause.model.IntSpec
+import com.eignex.klause.model.NominalSpec
+import com.eignex.klause.model.PresenceSpec
 import com.eignex.klause.model.VarSpec
 import io.ktor.http.HttpStatusCode
 import kotlinx.serialization.json.*
@@ -75,9 +80,10 @@ internal class ModelResource(
         if (space == null && native == null && (stat != null || definition.statistics.isNotEmpty())) add("reset")
     }
 
-    fun describe(timestampNanos: Long = epochNanos()): JsonObject = buildJsonObject {
+    fun describe(model: java.util.UUID, timestampNanos: Long = epochNanos()): JsonObject = buildJsonObject {
         put("definition", wireJson.encodeToJsonElement(definition))
         put("capabilities", JsonArray(capabilities.map(::JsonPrimitive)))
+        ticketColumns?.let { put("ticket", wireJson.encodeToJsonElement(ticketLayout(model, it))) }
         put("state", snapshot(timestampNanos))
     }
 
@@ -290,6 +296,82 @@ internal class ModelResource(
         val keys = definition.inputs.mapValues { (name, input) -> "$name.${input.value}" }
         require(inputs.keys == keys.values.toSet()) { "proposal inputs must bind every statistical input" }
         return values to JsonObject(given + keys.mapValues { inputs.getValue(it.value) })
+    }
+
+    // Statistical inputs appear in decisions only where boundInputs reports them.
+    private val reportsInputs = (definition.learned || native != null) && definition.inputs.isNotEmpty()
+
+    private fun inputColumn(name: String): String? =
+        definition.inputs[name]?.let { input -> if (reportsInputs) "$name.${input.value}" else "" }
+
+    /** Columns of this model's tickets, or null when it makes no decisions. */
+    private val ticketColumns: List<TicketColumn>? = when {
+        native != null -> buildList {
+            fun add(name: String, type: ColumnType) = when (val input = inputColumn(name)) {
+                null -> add(TicketColumn(name, type, ColumnRole.Chosen))
+                "" -> Unit
+                else -> add(TicketColumn(input, type, ColumnRole.Input))
+            }
+            native.boolVarIdByName.keys.forEach { add(it, ColumnType.Bool) }
+            native.intVarIdByName.keys.forEach { add(it, ColumnType.Integer) }
+            native.realHandles.values.forEach { add(it.name, ColumnType.Real) }
+        }
+        space != null -> variables.mapNotNull { (name, spec) ->
+            val column = when (spec) {
+                BoolSpec, is PresenceSpec -> TicketColumn(name, ColumnType.Bool, ColumnRole.Value)
+                is IntSpec -> TicketColumn(name, ColumnType.Int, ColumnRole.Value, spec.min.toLong(), spec.max.toLong())
+                is NominalSpec -> TicketColumn(name, ColumnType.Nominal, ColumnRole.Value, labels = spec.labels)
+                is FloatSpec -> TicketColumn(name, ColumnType.Float, ColumnRole.Value)
+                else -> return@mapNotNull null
+            }
+            when (val input = inputColumn(name)) {
+                null -> column.copy(role = if (name in contexts) ColumnRole.Given else ColumnRole.Value)
+                "" -> null
+                else -> column.copy(name = input, role = ColumnRole.Input)
+            }
+        }
+        else -> null
+    }
+
+    private fun layout(model: java.util.UUID): TicketLayout =
+        ticketLayout(model, ticketColumns ?: unsupported("tickets"))
+
+    private fun JsonObject.ticket(proposal: Long?) = Ticket(
+        proposal,
+        this["values"]?.jsonObject ?: JsonObject(emptyMap()),
+        this["given"]?.jsonObject ?: JsonObject(emptyMap()),
+        this["inputs"]?.jsonObject ?: JsonObject(emptyMap()),
+    )
+
+    /** One proposal packed into a ticket; see [propose]. */
+    fun proposeTicket(model: java.util.UUID, request: JsonObject, control: OperationControl): String {
+        val layout = layout(model)
+        require((request["count"]?.jsonPrimitive?.intOrNull ?: 1) == 1) { "a ticket holds one proposal" }
+        val proposal = (propose(request, control) as JsonObject).getValue("proposals").jsonArray.firstOrNull()?.jsonObject
+            ?: throw ApiException(HttpStatusCode.Conflict, "no_decision", "no proposal is available")
+        return layout.encode(proposal.ticket(proposal["id"]?.jsonPrimitive?.long))
+    }
+
+    /** The recommended decision packed into a ticket; see [recommend]. */
+    fun recommendTicket(model: java.util.UUID, query: ModelQuery, control: OperationControl): String {
+        val layout = layout(model)
+        val result = recommend(query, control) as JsonObject
+        if (result["values"] !is JsonObject) throw ApiException(
+            HttpStatusCode.Conflict, "no_decision", "the recommendation is ${result["status"]?.jsonPrimitive?.content}",
+        )
+        return layout.encode(result.ticket(null))
+    }
+
+    /** Report the outcome of the decision in [ticket]; [request] carries `values`, `weight` and `noiseVariance`. */
+    fun observeTicket(model: java.util.UUID, ticket: String, request: JsonObject, control: OperationControl): JsonElement {
+        val decoded = layout(model).decode(ticket)
+        require("proposal" !in request && "statistic" !in request) { "the ticket names the proposal" }
+        val proposal = decoded.proposal?.let(::JsonPrimitive) ?: buildJsonObject {
+            put("values", decoded.values)
+            put("given", decoded.given)
+            if (decoded.inputs.isNotEmpty()) put("inputs", decoded.inputs)
+        }
+        return observe(JsonObject(request + ("proposal" to proposal)), control)
     }
 
     private fun unsupported(operation: String): Nothing =

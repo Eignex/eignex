@@ -32,8 +32,13 @@ dependencies {
     api("org.jetbrains.kotlinx:kotlinx-serialization-json:1.12.0")
     api("io.ktor:ktor-client-core:$ktorVersion")
     implementation("io.ktor:ktor-client-cio:$ktorVersion")
+    implementation("com.eignex:kencode:1.4.0")
     testImplementation(kotlin("test-junit5"))
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.14.0")
 }
 
-tasks.test { useJUnitPlatform() }
+tasks.test {
+    useJUnitPlatform()
+    // The decoder tests read the golden ticket vectors.
+    inputs.file("../schema/ticket-vectors.json").withPathSensitivity(PathSensitivity.RELATIVE)
+}

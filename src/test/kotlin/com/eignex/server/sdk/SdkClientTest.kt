@@ -4,6 +4,7 @@ import com.eignex.sdk.EignexClient
 import com.eignex.sdk.EignexException
 import com.eignex.sdk.ModelId
 import com.eignex.sdk.Query
+import com.eignex.sdk.Tickets
 import com.eignex.sdk.model.BoolExpr
 import com.eignex.sdk.model.DecisionSpaceDef
 import com.eignex.sdk.model.IntExpr
@@ -106,6 +107,35 @@ class SdkClientTest {
             sdk.observe(id, proposal, buildJsonObject { put("latency", 40.0) })
         }
         assertEquals(2, sdk.getModel(id).state.getValue("observations").jsonPrimitive.int)
+    }
+
+    @Test
+    fun `tickets decode with the model as the lookup and take feedback`() = testApplication {
+        val sdk = sdk()
+        val id = sdk.createModel(
+            ModelDefinition(
+                space = DecisionSpaceDef(
+                    variables = mapOf("workers" to VarSpec.Int(1, 8)),
+                    context = mapOf("load" to VarSpec.Int(1, 8)),
+                ),
+                outcome = "latency",
+                objective = ModelObjective(minimize = "latency"),
+                learning = LinearLearning(StatSpec.BayesianRegression(featureSize = 2), RegressionPosterior.MultivariateGaussian),
+                seed = 42,
+            ),
+        )
+        val model = sdk.getModel(id)
+        val given = buildJsonObject { put("load", 4) }
+        val ticket = sdk.proposeTicket(id, Query(given = given))
+        val decision = Tickets.decode(ticket, model)
+        assertNull(decision.id)
+        assertEquals(given, decision.given)
+        assertEquals(setOf("workers"), decision.values.keys)
+        sdk.observe(id, ticket, buildJsonObject { put("latency", 40.0) })
+        assertEquals(1, sdk.getModel(id).state.getValue("observations").jsonPrimitive.int)
+        assertEquals(given, Tickets.decode(sdk.recommendTicket(id, Query(given = given)), model).given)
+        val error = assertFailsWith<EignexException> { sdk.observe(id, ticket.dropLast(1), buildJsonObject { put("latency", 1.0) }) }
+        assertEquals("invalid_ticket", error.code)
     }
 
     @Test

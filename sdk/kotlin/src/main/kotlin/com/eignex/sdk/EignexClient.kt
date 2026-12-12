@@ -59,6 +59,10 @@ public class EignexClient(
     public suspend fun recommend(id: ModelId, query: Query = Query()): Decision =
         send(HttpMethod.Post, "/v1/models/$id/recommend", query.toJson(), Decision.serializer())
 
+    /** The best known decision for [query]'s context, packed into a ticket that [Tickets.decode] reads. */
+    public suspend fun recommendTicket(id: ModelId, query: Query = Query()): String =
+        exchange(HttpMethod.Post, "/v1/models/$id/recommend/ticket", query.toJson())
+
     /** Check [query]'s supplied values and evaluate their objective. */
     public suspend fun evaluate(id: ModelId, query: Query): Decision =
         send(HttpMethod.Post, "/v1/models/$id/evaluate", query.toJson(), Decision.serializer())
@@ -66,6 +70,26 @@ public class EignexClient(
     /** Decisions to try next, for a decision model with a measured outcome. */
     public suspend fun propose(id: ModelId, query: Query = Query()): Proposals =
         propose(id, query.toJson())
+
+    /** One decision to try next, packed into a ticket that [Tickets.decode] reads and [observe] reports on. */
+    public suspend fun proposeTicket(id: ModelId, query: Query = Query()): String =
+        exchange(HttpMethod.Post, "/v1/models/$id/propose/ticket", query.toJson())
+
+    /** Report the measured [values] of the decision in [ticket], keyed by outcome name. */
+    public suspend fun observe(
+        id: ModelId,
+        ticket: String,
+        values: JsonObject,
+        weight: Double? = null,
+        noiseVariance: Double? = null,
+    ): JsonObject {
+        val body = buildJsonObject {
+            put("values", values)
+            weight?.let { put("weight", it) }
+            noiseVariance?.let { put("noiseVariance", it) }
+        }
+        return responses.decodeFromString(JsonObject.serializer(), exchange(HttpMethod.Post, "/v1/models/$id/observe/$ticket", body))
+    }
 
     /** Decisions to try next, from a request shaped for the model, such as a bandit's context `{"x":[...]}`. */
     public suspend fun propose(id: ModelId, request: JsonObject): Proposals =
@@ -141,6 +165,17 @@ public class EignexClient(
         result: KSerializer<T>?,
         configure: HttpRequestBuilder.() -> Unit = {},
     ): T {
+        val text = exchange(method, path, body, configure)
+        @Suppress("UNCHECKED_CAST")
+        return if (result == null) Unit as T else responses.decodeFromString(result, text)
+    }
+
+    private suspend fun exchange(
+        method: HttpMethod,
+        path: String,
+        body: JsonElement?,
+        configure: HttpRequestBuilder.() -> Unit = {},
+    ): String {
         val response: HttpResponse = http.request(base + path) {
             this.method = method
             if (body != null) {
@@ -154,7 +189,6 @@ public class EignexClient(
             val error = runCatching { responses.decodeFromString(ApiError.serializer(), text) }.getOrNull()
             throw EignexException(response.status.value, error?.code ?: "http_error", error?.message ?: text)
         }
-        @Suppress("UNCHECKED_CAST")
-        return if (result == null) Unit as T else responses.decodeFromString(result, text)
+        return text
     }
 }

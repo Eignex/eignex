@@ -25,6 +25,15 @@ class ModelSchemaTest {
     }
 
     @Test
+    fun `committed ticket vectors match the ticket codec`() {
+        assertEquals(
+            com.eignex.server.TicketVectors.generate(),
+            Json.parseToJsonElement(File("sdk/schema/ticket-vectors.json").readText()),
+            "sdk/schema/ticket-vectors.json is stale; run ./gradlew updateModelSchema",
+        )
+    }
+
+    @Test
     fun `schema is valid draft 2020-12`() {
         val factory = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012)
         val metaSchema = factory.getSchema(SchemaLocation.of("https://json-schema.org/draft/2020-12/schema"))

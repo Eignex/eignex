@@ -125,8 +125,10 @@ object ModelSchema {
 private val schemaJson = Json { prettyPrint = true }
 
 /** Write the schema to the path given as the only argument. */
+/** Write the model schema to the first argument and the golden ticket vectors to the second. */
 fun main(args: Array<String>) {
-    val target = File(args.single())
-    target.parentFile.mkdirs()
-    target.writeText(schemaJson.encodeToString(JsonObject.serializer(), ModelSchema.generate()) + "\n")
+    val (schema, vectors) = args.map(::File)
+    schema.parentFile.mkdirs()
+    schema.writeText(schemaJson.encodeToString(JsonObject.serializer(), ModelSchema.generate()) + "\n")
+    vectors.writeText(schemaJson.encodeToString(JsonArray.serializer(), com.eignex.server.TicketVectors.generate()) + "\n")
 }

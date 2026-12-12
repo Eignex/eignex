@@ -38,6 +38,8 @@ public data class ModelDescription(
     val definition: ModelDefinition,
     val capabilities: List<String>,
     val state: JsonObject,
+    /** How the model packs decisions into tickets; absent when it makes no decisions. */
+    val ticket: TicketLayout? = null,
 )
 
 /** The result of recommending or evaluating a decision. */

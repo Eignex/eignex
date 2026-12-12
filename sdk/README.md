@@ -18,13 +18,17 @@ to cover each class, and leave the choice and its validation to the server.
 `problem`, and a native `factor` inside a constraint, are plain JSON objects: Klause does not
 yet expose a schema for its native factor vocabulary.
 
-After changing a definition type or bumping a library:
+`schema/ticket-vectors.json` holds golden tickets with their layouts and the decisions they
+decode to, covering every column type and role. Each SDK decodes tickets with its own small
+decoder, following the layout described in the API reference, and must reproduce every vector.
+
+After changing a definition type, the ticket codec, or bumping a library:
 
 ```sh
 ./gradlew updateModelSchema generateSdk
 ```
 
-`./gradlew check` fails while the committed schema or generated sources are stale.
+`./gradlew check` fails while the committed schema, ticket vectors or generated sources are stale.
 
 ## Kotlin
 
@@ -43,8 +47,13 @@ val id = eignex.createModel(
     ),
 )
 val decision = eignex.recommend(id, Query(given = buildJsonObject { put("load", 3) }))
+
+// Tickets: one string per decision, decoded with the model's layout.
+val model = eignex.getModel(id)
+val ticket = eignex.recommendTicket(id, Query(given = buildJsonObject { put("load", 3) }))
+val packed = Tickets.decode(ticket, model)
 ```
 
-Its tests run in the server build: every definition among the API reference's examples and
+Its own tests decode the golden ticket vectors. Its other tests run in the server build: every definition among the API reference's examples and
 the route tests must reach the same server model through the SDK types, and the client runs
 each kind of model against the server in-process.
