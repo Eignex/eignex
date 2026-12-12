@@ -19,7 +19,7 @@ import com.eignex.sdk.model.ModelDefinition as SdkDefinition
 class SdkConformanceTest {
     // Every definition the server accepts among the API reference's examples and the route tests' bodies.
     private val accepted: List<JsonObject> by lazy {
-        val sources = listOf(File("docs/api.md")) + File("src/test/kotlin").walk().filter { it.extension == "kt" }
+        val sources = listOf(File("docs/api.md")) + File("src/test/kotlin").walk().filter { it.extension == "kt" }.sortedBy { it.invariantSeparatorsPath }
         val blocks = Regex("```json\\n(.*?)```|\"\"\"(.*?)\"\"\"", RegexOption.DOT_MATCHES_ALL)
         sources.flatMap { source -> blocks.findAll(source.readText()).map { it.groupValues[1] + it.groupValues[2] } }
             .mapNotNull { text -> runCatching { SchemaJson.parseToJsonElement(text.trimIndent()).jsonObject }.getOrNull() }
