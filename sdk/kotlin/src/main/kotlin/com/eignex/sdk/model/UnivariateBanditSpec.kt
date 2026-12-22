@@ -30,13 +30,6 @@ public sealed interface UnivariateBanditSpec : Statistic {
     ) : UnivariateBanditSpec
 
     @Serializable
-    public data class Tracked(
-        public val inner: UnivariateBanditSpec,
-        public val chooseTemplate: SeriesStatSpec? = null,
-        public val updateArmRewardTemplate: PairedStatSpec? = null,
-    ) : UnivariateBanditSpec
-
-    @Serializable
     public data class TopTwoThompson(
         public val nbrArms: Long,
         public val policy: ThompsonSampling,
@@ -54,7 +47,6 @@ public object UnivariateBanditSpecSerializer : CompactSerializer<UnivariateBandi
             jsonNode<UnivariateBanditSpec.MultiArmed>("multiArmed"),
             jsonNode<UnivariateBanditSpec.RouletteWheel>("rouletteWheel"),
             jsonNode<UnivariateBanditSpec.Exp3>("exp3"),
-            jsonNode<UnivariateBanditSpec.Tracked>("tracked"),
             jsonNode<UnivariateBanditSpec.TopTwoThompson>("topTwoThompson"),
         )
     },

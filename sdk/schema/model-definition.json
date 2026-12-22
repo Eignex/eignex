@@ -6217,7 +6217,10 @@
                                 "priorMean": {
                                     "anyOf": [
                                         {
-                                            "$ref": "#/$defs/DenseVector"
+                                            "type": "array",
+                                            "items": {
+                                                "type": "number"
+                                            }
                                         },
                                         {
                                             "type": "null"
@@ -6227,7 +6230,13 @@
                                 "priorCovariance": {
                                     "anyOf": [
                                         {
-                                            "$ref": "#/$defs/DenseMatrix"
+                                            "type": "array",
+                                            "items": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "number"
+                                                }
+                                            }
                                         },
                                         {
                                             "type": "null"
@@ -8358,44 +8367,6 @@
                 }
             ]
         },
-        "DenseVector": {
-            "type": "object",
-            "properties": {
-                "values": {
-                    "type": "array",
-                    "items": {
-                        "type": "number"
-                    }
-                }
-            },
-            "required": [
-                "values"
-            ],
-            "additionalProperties": false
-        },
-        "DenseMatrix": {
-            "type": "object",
-            "properties": {
-                "rows": {
-                    "type": "integer"
-                },
-                "cols": {
-                    "type": "integer"
-                },
-                "values": {
-                    "type": "array",
-                    "items": {
-                        "type": "number"
-                    }
-                }
-            },
-            "required": [
-                "rows",
-                "cols",
-                "values"
-            ],
-            "additionalProperties": false
-        },
         "com.eignex.kumulant.schema.optimizer.OptimizerSpec": {
             "anyOf": [
                 {
@@ -10453,7 +10424,10 @@
                                 "priorMean": {
                                     "anyOf": [
                                         {
-                                            "$ref": "#/$defs/DenseVector"
+                                            "type": "array",
+                                            "items": {
+                                                "type": "number"
+                                            }
                                         },
                                         {
                                             "type": "null"
@@ -10463,7 +10437,13 @@
                                 "priorCovariance": {
                                     "anyOf": [
                                         {
-                                            "$ref": "#/$defs/DenseMatrix"
+                                            "type": "array",
+                                            "items": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "number"
+                                                }
+                                            }
                                         },
                                         {
                                             "type": "null"
@@ -11467,52 +11447,6 @@
                 {
                     "type": "object",
                     "properties": {
-                        "tracked": {
-                            "type": "object",
-                            "properties": {
-                                "inner": {
-                                    "$ref": "#/$defs/com.eignex.kumulant.bandit.univariate.UnivariateBanditSpec"
-                                },
-                                "chooseTemplate": {
-                                    "anyOf": [
-                                        {
-                                            "$ref": "#/$defs/com.eignex.kumulant.schema.spec.SeriesStatSpec"
-                                        },
-                                        {
-                                            "type": "null"
-                                        }
-                                    ]
-                                },
-                                "updateArmRewardTemplate": {
-                                    "anyOf": [
-                                        {
-                                            "$ref": "#/$defs/com.eignex.kumulant.schema.spec.PairedStatSpec"
-                                        },
-                                        {
-                                            "type": "null"
-                                        }
-                                    ]
-                                }
-                            },
-                            "required": [
-                                "inner"
-                            ],
-                            "additionalProperties": false
-                        }
-                    },
-                    "required": [
-                        "tracked"
-                    ],
-                    "additionalProperties": false,
-                    "x-eignex-node": {
-                        "class": "com.eignex.kumulant.bandit.univariate.TrackedUnivariateSpec",
-                        "key": "tracked",
-                        "shape": "Fields"
-                    }
-                },
-                {
-                    "type": "object",
-                    "properties": {
                         "topTwoThompson": {
                             "type": "object",
                             "properties": {
@@ -12176,571 +12110,6 @@
                 }
             ]
         },
-        "com.eignex.kumulant.schema.spec.PairedStatSpec": {
-            "anyOf": [
-                {
-                    "type": "object",
-                    "properties": {
-                        "named": {
-                            "type": "object",
-                            "properties": {
-                                "name": {
-                                    "type": "string"
-                                },
-                                "inner": {
-                                    "$ref": "#/$defs/com.eignex.kumulant.schema.spec.StatSpec"
-                                }
-                            },
-                            "required": [
-                                "name",
-                                "inner"
-                            ],
-                            "additionalProperties": false
-                        }
-                    },
-                    "required": [
-                        "named"
-                    ],
-                    "additionalProperties": false,
-                    "x-eignex-node": {
-                        "class": "com.eignex.kumulant.schema.spec.NamedPaired",
-                        "key": "named",
-                        "shape": "Fields"
-                    }
-                },
-                {
-                    "type": "object",
-                    "properties": {
-                        "project": {
-                            "type": "object",
-                            "properties": {
-                                "inner": {
-                                    "$ref": "#/$defs/com.eignex.kumulant.schema.spec.StatSpec"
-                                },
-                                "projection": {
-                                    "type": "string",
-                                    "enum": [
-                                        "Mad",
-                                        "Covariance",
-                                        "PlattCalibration",
-                                        "Accuracy"
-                                    ]
-                                }
-                            },
-                            "required": [
-                                "inner",
-                                "projection"
-                            ],
-                            "additionalProperties": false
-                        }
-                    },
-                    "required": [
-                        "project"
-                    ],
-                    "additionalProperties": false,
-                    "x-eignex-node": {
-                        "class": "com.eignex.kumulant.schema.spec.ProjectPaired",
-                        "key": "project",
-                        "shape": "Fields"
-                    }
-                },
-                {
-                    "type": "object",
-                    "properties": {
-                        "asPaired": {
-                            "type": "object",
-                            "properties": {
-                                "inner": {
-                                    "$ref": "#/$defs/com.eignex.kumulant.schema.spec.StatSpec"
-                                },
-                                "features": {
-                                    "$ref": "#/$defs/com.eignex.kumulant.schema.expr.VectorExpr"
-                                },
-                                "response": {
-                                    "$ref": "#/$defs/com.eignex.kumulant.schema.expr.ScalarExpr"
-                                }
-                            },
-                            "required": [
-                                "inner",
-                                "features"
-                            ],
-                            "additionalProperties": false
-                        }
-                    },
-                    "required": [
-                        "asPaired"
-                    ],
-                    "additionalProperties": false,
-                    "x-eignex-node": {
-                        "class": "com.eignex.kumulant.schema.spec.RegressionAsPaired",
-                        "key": "asPaired",
-                        "shape": "Fields"
-                    }
-                },
-                {
-                    "type": "object",
-                    "properties": {
-                        "pairedGroup": {
-                            "type": "object",
-                            "properties": {
-                                "stats": {
-                                    "type": "object",
-                                    "additionalProperties": {
-                                        "$ref": "#/$defs/com.eignex.kumulant.schema.spec.StatSpec"
-                                    }
-                                }
-                            },
-                            "required": [
-                                "stats"
-                            ],
-                            "additionalProperties": false
-                        }
-                    },
-                    "required": [
-                        "pairedGroup"
-                    ],
-                    "additionalProperties": false,
-                    "x-eignex-node": {
-                        "class": "com.eignex.kumulant.schema.spec.PairedGroupStatSpec",
-                        "key": "pairedGroup",
-                        "shape": "Fields"
-                    }
-                },
-                {
-                    "anyOf": [
-                        {
-                            "type": "object",
-                            "properties": {
-                                "pairedSum": {
-                                    "type": "object",
-                                    "properties": {},
-                                    "additionalProperties": false
-                                }
-                            },
-                            "required": [
-                                "pairedSum"
-                            ],
-                            "additionalProperties": false
-                        },
-                        {
-                            "const": "pairedSum"
-                        }
-                    ],
-                    "x-eignex-node": {
-                        "class": "com.eignex.kumulant.schema.spec.PairedSum",
-                        "key": "pairedSum",
-                        "shape": "Fields"
-                    }
-                },
-                {
-                    "anyOf": [
-                        {
-                            "type": "object",
-                            "properties": {
-                                "univariateRegression": {
-                                    "type": "object",
-                                    "properties": {
-                                        "penalty": {
-                                            "$ref": "#/$defs/com.eignex.kumulant.stat.regression.glm.Penalty"
-                                        }
-                                    },
-                                    "additionalProperties": false
-                                }
-                            },
-                            "required": [
-                                "univariateRegression"
-                            ],
-                            "additionalProperties": false
-                        },
-                        {
-                            "const": "univariateRegression"
-                        }
-                    ],
-                    "x-eignex-node": {
-                        "class": "com.eignex.kumulant.schema.spec.UnivariateRegression",
-                        "key": "univariateRegression",
-                        "shape": "Fields"
-                    }
-                },
-                {
-                    "anyOf": [
-                        {
-                            "type": "object",
-                            "properties": {
-                                "auc": {
-                                    "type": "object",
-                                    "properties": {
-                                        "numBins": {
-                                            "type": "integer"
-                                        },
-                                        "lowerBound": {
-                                            "type": "number"
-                                        },
-                                        "upperBound": {
-                                            "type": "number"
-                                        }
-                                    },
-                                    "additionalProperties": false
-                                }
-                            },
-                            "required": [
-                                "auc"
-                            ],
-                            "additionalProperties": false
-                        },
-                        {
-                            "const": "auc"
-                        }
-                    ],
-                    "x-eignex-node": {
-                        "class": "com.eignex.kumulant.schema.spec.Auc",
-                        "key": "auc",
-                        "shape": "Fields"
-                    }
-                },
-                {
-                    "type": "object",
-                    "properties": {
-                        "reliability": {
-                            "type": "object",
-                            "properties": {
-                                "numBins": {
-                                    "type": "integer"
-                                }
-                            },
-                            "required": [
-                                "numBins"
-                            ],
-                            "additionalProperties": false
-                        }
-                    },
-                    "required": [
-                        "reliability"
-                    ],
-                    "additionalProperties": false,
-                    "x-eignex-node": {
-                        "class": "com.eignex.kumulant.schema.spec.Reliability",
-                        "key": "reliability",
-                        "shape": "Fields"
-                    }
-                },
-                {
-                    "type": "object",
-                    "properties": {
-                        "confusionMatrix": {
-                            "type": "object",
-                            "properties": {
-                                "numClasses": {
-                                    "type": "integer"
-                                }
-                            },
-                            "required": [
-                                "numClasses"
-                            ],
-                            "additionalProperties": false
-                        }
-                    },
-                    "required": [
-                        "confusionMatrix"
-                    ],
-                    "additionalProperties": false,
-                    "x-eignex-node": {
-                        "class": "com.eignex.kumulant.schema.spec.ConfusionMatrix",
-                        "key": "confusionMatrix",
-                        "shape": "Fields"
-                    }
-                },
-                {
-                    "type": "object",
-                    "properties": {
-                        "withWeight": {
-                            "type": "object",
-                            "properties": {
-                                "inner": {
-                                    "$ref": "#/$defs/com.eignex.kumulant.schema.spec.StatSpec"
-                                },
-                                "weight": {
-                                    "type": "number"
-                                }
-                            },
-                            "required": [
-                                "inner",
-                                "weight"
-                            ],
-                            "additionalProperties": false
-                        }
-                    },
-                    "required": [
-                        "withWeight"
-                    ],
-                    "additionalProperties": false,
-                    "x-eignex-node": {
-                        "class": "com.eignex.kumulant.schema.spec.WithWeightPaired",
-                        "key": "withWeight",
-                        "shape": "Fields"
-                    }
-                },
-                {
-                    "type": "object",
-                    "properties": {
-                        "window": {
-                            "type": "object",
-                            "properties": {
-                                "inner": {
-                                    "$ref": "#/$defs/com.eignex.kumulant.schema.spec.StatSpec"
-                                },
-                                "durationMillis": {
-                                    "type": "integer"
-                                },
-                                "slices": {
-                                    "type": "integer"
-                                }
-                            },
-                            "required": [
-                                "inner",
-                                "durationMillis"
-                            ],
-                            "additionalProperties": false
-                        }
-                    },
-                    "required": [
-                        "window"
-                    ],
-                    "additionalProperties": false,
-                    "x-eignex-node": {
-                        "class": "com.eignex.kumulant.schema.spec.WindowedPaired",
-                        "key": "window",
-                        "shape": "Fields"
-                    }
-                },
-                {
-                    "type": "object",
-                    "properties": {
-                        "transformPair": {
-                            "type": "object",
-                            "properties": {
-                                "inner": {
-                                    "$ref": "#/$defs/com.eignex.kumulant.schema.spec.StatSpec"
-                                },
-                                "xExpr": {
-                                    "$ref": "#/$defs/com.eignex.kumulant.schema.expr.ScalarExpr"
-                                },
-                                "yExpr": {
-                                    "$ref": "#/$defs/com.eignex.kumulant.schema.expr.ScalarExpr"
-                                }
-                            },
-                            "required": [
-                                "inner",
-                                "xExpr",
-                                "yExpr"
-                            ],
-                            "additionalProperties": false
-                        }
-                    },
-                    "required": [
-                        "transformPair"
-                    ],
-                    "additionalProperties": false,
-                    "x-eignex-node": {
-                        "class": "com.eignex.kumulant.schema.spec.TransformPair",
-                        "key": "transformPair",
-                        "shape": "Fields"
-                    }
-                },
-                {
-                    "type": "object",
-                    "properties": {
-                        "filter": {
-                            "type": "object",
-                            "properties": {
-                                "inner": {
-                                    "$ref": "#/$defs/com.eignex.kumulant.schema.spec.StatSpec"
-                                },
-                                "pred": {
-                                    "$ref": "#/$defs/com.eignex.kumulant.schema.expr.BoolExpr"
-                                }
-                            },
-                            "required": [
-                                "inner",
-                                "pred"
-                            ],
-                            "additionalProperties": false
-                        }
-                    },
-                    "required": [
-                        "filter"
-                    ],
-                    "additionalProperties": false,
-                    "x-eignex-node": {
-                        "class": "com.eignex.kumulant.schema.spec.FilterPaired",
-                        "key": "filter",
-                        "shape": "Fields"
-                    }
-                },
-                {
-                    "type": "object",
-                    "properties": {
-                        "foldPaired": {
-                            "type": "object",
-                            "properties": {
-                                "inner": {
-                                    "$ref": "#/$defs/com.eignex.kumulant.schema.spec.StatSpec"
-                                },
-                                "expr": {
-                                    "$ref": "#/$defs/com.eignex.kumulant.schema.expr.ScalarExpr"
-                                }
-                            },
-                            "required": [
-                                "inner",
-                                "expr"
-                            ],
-                            "additionalProperties": false
-                        }
-                    },
-                    "required": [
-                        "foldPaired"
-                    ],
-                    "additionalProperties": false,
-                    "x-eignex-node": {
-                        "class": "com.eignex.kumulant.schema.spec.FoldPaired",
-                        "key": "foldPaired",
-                        "shape": "Fields"
-                    }
-                },
-                {
-                    "type": "object",
-                    "properties": {
-                        "weightBy": {
-                            "type": "object",
-                            "properties": {
-                                "inner": {
-                                    "$ref": "#/$defs/com.eignex.kumulant.schema.spec.StatSpec"
-                                },
-                                "expr": {
-                                    "$ref": "#/$defs/com.eignex.kumulant.schema.expr.ScalarExpr"
-                                }
-                            },
-                            "required": [
-                                "inner",
-                                "expr"
-                            ],
-                            "additionalProperties": false
-                        }
-                    },
-                    "required": [
-                        "weightBy"
-                    ],
-                    "additionalProperties": false,
-                    "x-eignex-node": {
-                        "class": "com.eignex.kumulant.schema.spec.WeightByValuePaired",
-                        "key": "weightBy",
-                        "shape": "Fields"
-                    }
-                },
-                {
-                    "type": "object",
-                    "properties": {
-                        "throttle": {
-                            "type": "object",
-                            "properties": {
-                                "inner": {
-                                    "$ref": "#/$defs/com.eignex.kumulant.schema.spec.StatSpec"
-                                },
-                                "every": {
-                                    "type": "integer"
-                                }
-                            },
-                            "required": [
-                                "inner",
-                                "every"
-                            ],
-                            "additionalProperties": false
-                        }
-                    },
-                    "required": [
-                        "throttle"
-                    ],
-                    "additionalProperties": false,
-                    "x-eignex-node": {
-                        "class": "com.eignex.kumulant.schema.spec.ThrottlePaired",
-                        "key": "throttle",
-                        "shape": "Fields"
-                    }
-                },
-                {
-                    "type": "object",
-                    "properties": {
-                        "feedback": {
-                            "type": "object",
-                            "properties": {
-                                "inner": {
-                                    "$ref": "#/$defs/com.eignex.kumulant.schema.spec.StatSpec"
-                                },
-                                "primaryX": {
-                                    "$ref": "#/$defs/com.eignex.kumulant.schema.spec.StatSpec"
-                                },
-                                "primaryY": {
-                                    "$ref": "#/$defs/com.eignex.kumulant.schema.spec.StatSpec"
-                                },
-                                "project": {
-                                    "$ref": "#/$defs/com.eignex.kumulant.schema.expr.ScalarExpr"
-                                }
-                            },
-                            "required": [
-                                "inner",
-                                "primaryX",
-                                "primaryY",
-                                "project"
-                            ],
-                            "additionalProperties": false
-                        }
-                    },
-                    "required": [
-                        "feedback"
-                    ],
-                    "additionalProperties": false,
-                    "x-eignex-node": {
-                        "class": "com.eignex.kumulant.schema.spec.WithFeedbackPaired",
-                        "key": "feedback",
-                        "shape": "Fields"
-                    }
-                },
-                {
-                    "type": "object",
-                    "properties": {
-                        "sample": {
-                            "type": "object",
-                            "properties": {
-                                "inner": {
-                                    "$ref": "#/$defs/com.eignex.kumulant.schema.spec.StatSpec"
-                                },
-                                "rate": {
-                                    "type": "number"
-                                },
-                                "seed": {
-                                    "type": "integer"
-                                }
-                            },
-                            "required": [
-                                "inner",
-                                "rate",
-                                "seed"
-                            ],
-                            "additionalProperties": false
-                        }
-                    },
-                    "required": [
-                        "sample"
-                    ],
-                    "additionalProperties": false,
-                    "x-eignex-node": {
-                        "class": "com.eignex.kumulant.schema.spec.SamplePaired",
-                        "key": "sample",
-                        "shape": "Fields"
-                    }
-                }
-            ]
-        },
         "ThompsonSampling": {
             "type": "object",
             "properties": {
@@ -12758,125 +12127,51 @@
             "additionalProperties": false
         },
         "com.eignex.kumulant.bandit.contextual.ContextualBanditSpec": {
-            "anyOf": [
-                {
+            "type": "object",
+            "properties": {
+                "regressionContextual": {
                     "type": "object",
                     "properties": {
-                        "tracked": {
-                            "type": "object",
-                            "properties": {
-                                "inner": {
-                                    "$ref": "#/$defs/com.eignex.kumulant.bandit.contextual.ContextualBanditSpec"
-                                },
-                                "contextFeatureSize": {
-                                    "type": "integer"
-                                },
-                                "chooseTemplate": {
-                                    "anyOf": [
-                                        {
-                                            "$ref": "#/$defs/com.eignex.kumulant.schema.spec.RegressionStatSpec"
-                                        },
-                                        {
-                                            "type": "null"
-                                        }
-                                    ]
-                                },
-                                "updateJointTemplate": {
-                                    "anyOf": [
-                                        {
-                                            "$ref": "#/$defs/com.eignex.kumulant.schema.spec.RegressionStatSpec"
-                                        },
-                                        {
-                                            "type": "null"
-                                        }
-                                    ]
-                                },
-                                "updateMarginalTemplate": {
-                                    "anyOf": [
-                                        {
-                                            "$ref": "#/$defs/com.eignex.kumulant.schema.spec.RegressionStatSpec"
-                                        },
-                                        {
-                                            "type": "null"
-                                        }
-                                    ]
-                                },
-                                "updateArmRewardTemplate": {
-                                    "anyOf": [
-                                        {
-                                            "$ref": "#/$defs/com.eignex.kumulant.schema.spec.PairedStatSpec"
-                                        },
-                                        {
-                                            "type": "null"
-                                        }
-                                    ]
-                                }
-                            },
-                            "required": [
-                                "inner",
-                                "contextFeatureSize"
-                            ],
-                            "additionalProperties": false
-                        }
-                    },
-                    "required": [
-                        "tracked"
-                    ],
-                    "additionalProperties": false,
-                    "x-eignex-node": {
-                        "class": "com.eignex.kumulant.bandit.contextual.TrackedContextualSpec",
-                        "key": "tracked",
-                        "shape": "Fields"
-                    }
-                },
-                {
-                    "type": "object",
-                    "properties": {
-                        "regressionContextual": {
-                            "type": "object",
-                            "properties": {
-                                "nbrArms": {
-                                    "type": "integer"
-                                },
-                                "regression": {
+                        "nbrArms": {
+                            "type": "integer"
+                        },
+                        "regression": {
+                            "$ref": "#/$defs/com.eignex.kumulant.schema.spec.RegressionStatSpec"
+                        },
+                        "posterior": {
+                            "$ref": "#/$defs/com.eignex.kumulant.stat.regression.RegressionPosterior"
+                        },
+                        "exploration": {
+                            "type": "number"
+                        },
+                        "globalRegression": {
+                            "anyOf": [
+                                {
                                     "$ref": "#/$defs/com.eignex.kumulant.schema.spec.RegressionStatSpec"
                                 },
-                                "posterior": {
-                                    "$ref": "#/$defs/com.eignex.kumulant.stat.regression.RegressionPosterior"
-                                },
-                                "exploration": {
-                                    "type": "number"
-                                },
-                                "globalRegression": {
-                                    "anyOf": [
-                                        {
-                                            "$ref": "#/$defs/com.eignex.kumulant.schema.spec.RegressionStatSpec"
-                                        },
-                                        {
-                                            "type": "null"
-                                        }
-                                    ]
+                                {
+                                    "type": "null"
                                 }
-                            },
-                            "required": [
-                                "nbrArms",
-                                "regression",
-                                "posterior"
-                            ],
-                            "additionalProperties": false
+                            ]
                         }
                     },
                     "required": [
-                        "regressionContextual"
+                        "nbrArms",
+                        "regression",
+                        "posterior"
                     ],
-                    "additionalProperties": false,
-                    "x-eignex-node": {
-                        "class": "com.eignex.kumulant.bandit.contextual.RegressionContextualSpec",
-                        "key": "regressionContextual",
-                        "shape": "Fields"
-                    }
+                    "additionalProperties": false
                 }
-            ]
+            },
+            "required": [
+                "regressionContextual"
+            ],
+            "additionalProperties": false,
+            "x-eignex-node": {
+                "class": "com.eignex.kumulant.bandit.contextual.RegressionContextualSpec",
+                "key": "regressionContextual",
+                "shape": "Fields"
+            }
         },
         "com.eignex.kumulant.stat.regression.RegressionPosterior": {
             "anyOf": [

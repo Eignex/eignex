@@ -637,8 +637,8 @@ export type StatSpecBayesianRegression = { bayesianRegression: {
     featureSize: number;
     priorVariance?: number;
     link?: Link;
-    priorMean?: DenseVector | null;
-    priorCovariance?: DenseMatrix | null;
+    priorMean?: Array<number> | null;
+    priorCovariance?: Array<Array<number>> | null;
 } };
 export type StatSpecStochasticRegression = { stochasticRegression: {
     featureSize: number;
@@ -959,16 +959,6 @@ export type Link =
     | LinkLogit
     | LinkLog;
 
-export interface DenseVector {
-    values: Array<number>;
-}
-
-export interface DenseMatrix {
-    rows: number;
-    cols: number;
-    values: Array<number>;
-}
-
 export type OptimizerSpecSgd = "sgd" | { sgd: {
     learningRate?: ScalarExpr;
 } };
@@ -1157,11 +1147,6 @@ export type UnivariateBanditSpecExp3 = { exp3: {
     eta?: number | null;
     gamma?: number | null;
 } };
-export type UnivariateBanditSpecTracked = { tracked: {
-    inner: UnivariateBanditSpec;
-    chooseTemplate?: SeriesStatSpec | null;
-    updateArmRewardTemplate?: PairedStatSpec | null;
-} };
 export type UnivariateBanditSpecTopTwoThompson = { topTwoThompson: {
     nbrArms: number;
     policy: ThompsonSampling;
@@ -1173,7 +1158,6 @@ export type UnivariateBanditSpec =
     | UnivariateBanditSpecMultiArmed
     | UnivariateBanditSpecRouletteWheel
     | UnivariateBanditSpecExp3
-    | UnivariateBanditSpecTracked
     | UnivariateBanditSpecTopTwoThompson;
 
 export type BanditPolicySpecThompsonSampling = { thompsonSampling: {
@@ -1278,39 +1262,11 @@ export type Posterior =
     | PosteriorLogNormalGammaPosterior
     | PosteriorCompositePosterior;
 
-export type PairedStatSpec =
-    | StatSpecNamed
-    | StatSpecProject
-    | StatSpecAsPaired
-    | StatSpecPairedGroup
-    | StatSpecPairedSum
-    | StatSpecUnivariateRegression
-    | StatSpecAuc
-    | StatSpecReliability
-    | StatSpecConfusionMatrix
-    | StatSpecWithWeight
-    | StatSpecWindow
-    | StatSpecTransformPair
-    | StatSpecFilter
-    | StatSpecFoldPaired
-    | StatSpecWeightBy
-    | StatSpecThrottle
-    | StatSpecFeedback
-    | StatSpecSample;
-
 export interface ThompsonSampling {
     arm: Arm;
     posterior: Posterior;
 }
 
-export type ContextualBanditSpecTracked = { tracked: {
-    inner: ContextualBanditSpec;
-    contextFeatureSize: number;
-    chooseTemplate?: RegressionStatSpec | null;
-    updateJointTemplate?: RegressionStatSpec | null;
-    updateMarginalTemplate?: RegressionStatSpec | null;
-    updateArmRewardTemplate?: PairedStatSpec | null;
-} };
 export type ContextualBanditSpecRegressionContextual = { regressionContextual: {
     nbrArms: number;
     regression: RegressionStatSpec;
@@ -1320,7 +1276,6 @@ export type ContextualBanditSpecRegressionContextual = { regressionContextual: {
 } };
 
 export type ContextualBanditSpec =
-    | ContextualBanditSpecTracked
     | ContextualBanditSpecRegressionContextual;
 
 export type RegressionPosteriorPointPosterior = "pointPosterior" | { pointPosterior: Record<string, never> };

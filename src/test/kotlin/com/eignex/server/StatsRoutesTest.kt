@@ -32,7 +32,7 @@ class StatsRoutesTest {
         """.trimIndent())
         val response = client.send("/v1/models/${stat.id}/observe", """{"value":42}""")
         assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
-        assertEquals(43.0, response.objectBody().getValue("mean").jsonPrimitive.double)
+        assertEquals(43.0, response.objectBody().getValue("mean").jsonPrimitive.double, 1e-12)
     }
 
     @Test
@@ -43,7 +43,7 @@ class StatsRoutesTest {
         """.trimIndent())
         val first = client.send("/v1/models/${stat.id}/observe", """{"value":42.0}""")
         assertEquals(HttpStatusCode.OK, first.status, first.bodyAsText())
-        assertEquals(43.0, first.objectBody().getValue("mean").jsonPrimitive.double)
+        assertEquals(43.0, first.objectBody().getValue("mean").jsonPrimitive.double, 1e-12)
         assertEquals(1.0, first.objectBody().getValue("totalWeights").jsonPrimitive.double)
 
         val second = client.send("/v1/models/${stat.id}/observe", """{"value":84.0}""")
@@ -99,6 +99,46 @@ class StatsRoutesTest {
             assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
             assertTrue(before != response.objectBody(), spec)
             assertEquals(response.objectBody(), client.get("/v1/models/${stat.id}").stateBody())
+        }
+    }
+
+    @Test
+    fun `Bayesian regression accepts vector and matrix priors as lists`() = testApplication {
+        application { resourceApi() }
+        val stat = client.stat("""
+            {"bayesianRegression":{"featureSize":2,"priorMean":[1,2],"priorCovariance":[[2,0],[0,3]]}}
+        """.trimIndent())
+        val state = client.get("/v1/models/${stat.id}").stateBody()
+        val weights = state.getValue("weights").jsonObject.getValue("values").jsonArray
+        assertEquals(listOf(1.0, 2.0), weights.map { it.jsonPrimitive.double })
+    }
+
+    @Test
+    fun `regression snapshots expose vector values and column major matrices`() = testApplication {
+        application { resourceApi() }
+        val cases = listOf(
+            """{"bayesianRegression":{"featureSize":2}}""" to "precisionL",
+            """{"diagonalRegression":{"featureSize":2}}""" to "precision",
+            """{"stochasticRegression":{"featureSize":2}}""" to "weights",
+            """{"softmaxRegression":{"featureSize":2,"numClasses":3}}""" to "weights",
+            """{"gaussianNaiveBayes":{"featureSize":2,"numClasses":3}}""" to "means",
+        )
+        for ((spec, field) in cases) {
+            val stat = client.stat(spec)
+            val response = client.send("/v1/models/${stat.id}/observe", """{"x":[1,2],"y":1}""")
+            assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
+            val result = response.objectBody()
+            assertEquals(1.0, result.getValue("totalWeights").jsonPrimitive.double)
+            val data = result.getValue(field).jsonObject
+            val values = data.getValue("values").jsonArray.map { it.jsonPrimitive.double }
+            if ("rows" in data) {
+                assertEquals(2, data.getValue("cols").jsonPrimitive.int)
+                assertEquals(if (field == "precisionL") 2 else 3, data.getValue("rows").jsonPrimitive.int)
+                assertEquals(2 * data.getValue("rows").jsonPrimitive.int, values.size)
+            } else {
+                assertEquals(2, values.size)
+            }
+            if (field == "means") assertEquals(listOf(0.0, 1.0, 0.0, 0.0, 2.0, 0.0), values)
         }
     }
 
@@ -177,48 +217,33 @@ class StatsRoutesTest {
     }
 
     @Test
-    fun `tracked bandits expose their native observation statistics`() = testApplication {
+    fun `retired tracked wrappers are rejected instead of losing their trackers`() = testApplication {
         application { resourceApi() }
-        val stat = client.stat("""
-            {"tracked":{"inner":{"multiArmed":{"nbrArms":2,"policy":{"epsilonGreedy":{"epsilon":0.0}}}},
-            "chooseTemplate":{"count":{}},"updateArmRewardTemplate":$covarianceSpec}}
-        """.trimIndent())
-        val choice = client.send("/v1/models/${stat.id}/propose", "{}")
-        val arm = choice.arm()
-        val response = client.send("/v1/models/${stat.id}/observe", """{"arm":$arm,"reward":1}""")
-        assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
-        val snapshot = response.objectBody()
-        assertEquals(1.0, snapshot.getValue("choose").jsonObject.getValue("sum").jsonPrimitive.double)
-        assertTrue("updateArmReward" in snapshot)
-        assertEquals(2, snapshot.getValue("inner").jsonObject.getValue("arms").jsonArray.size)
+        val model = """
+            {"stat":{"tracked":{"inner":{"multiArmed":{"nbrArms":2,"policy":{"epsilonGreedy":{"epsilon":0.0}}}},
+            "chooseTemplate":{"count":{}},"updateArmRewardTemplate":$covarianceSpec}}}
+        """.trimIndent()
+        assertEquals(HttpStatusCode.BadRequest, client.send("/v1/models", model).status)
     }
 
     @Test
-    fun `tracked contextual bandits retain global and observation models`() = testApplication {
+    fun `pooled contextual bandits expose the chosen arm and global regressions`() = testApplication {
         application { resourceApi() }
         val stat = client.stat("""
-            {"tracked":{
-              "inner":{"regressionContextual":{
-                "nbrArms":2,"regression":{"bayesianRegression":{"featureSize":2}},
-                "globalRegression":{"bayesianRegression":{"featureSize":2}},
-                "posterior":{"linUcb":{}},"exploration":0.0}},
-              "contextFeatureSize":2,
-              "chooseTemplate":{"bayesianRegression":{"featureSize":2}},
-              "updateJointTemplate":{"bayesianRegression":{"featureSize":3}},
-              "updateMarginalTemplate":{"bayesianRegression":{"featureSize":2}},
-              "updateArmRewardTemplate":$covarianceSpec
-            }}
+            {"regressionContextual":{
+              "nbrArms":2,"regression":{"bayesianRegression":{"featureSize":2}},
+              "globalRegression":{"bayesianRegression":{"featureSize":2}},
+              "posterior":{"linUcb":{}},"exploration":0.0}}
         """.trimIndent())
         val choice = client.send("/v1/models/${stat.id}/propose", """{"x":[1,0]}""")
-        assertEquals(HttpStatusCode.OK, choice.status, choice.bodyAsText())
         val arm = choice.arm()
         val response = client.send("/v1/models/${stat.id}/observe", """{"arm":$arm,"x":[1,0],"reward":2}""")
         assertEquals(HttpStatusCode.OK, response.status, response.bodyAsText())
         val snapshot = response.objectBody()
-        assertTrue("global" in snapshot.getValue("inner").jsonObject)
-        for (name in listOf("choose", "updateJoint", "updateMarginal", "updateArmReward")) {
-            assertEquals(1.0, snapshot.getValue(name).jsonObject.getValue("totalWeights").jsonPrimitive.double)
-        }
+        val arms = snapshot.getValue("arms").jsonArray
+        assertEquals(1.0, snapshot.getValue("global").jsonObject.getValue("totalWeights").jsonPrimitive.double)
+        assertEquals(1.0, arms[arm].jsonObject.getValue("totalWeights").jsonPrimitive.double)
+        assertEquals(0.0, arms[1 - arm].jsonObject.getValue("totalWeights").jsonPrimitive.double)
     }
 
     @Test

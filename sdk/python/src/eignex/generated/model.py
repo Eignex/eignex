@@ -1356,8 +1356,8 @@ class StatSpecBayesianRegressionPayload(TypedDict):
     featureSize: int
     priorVariance: NotRequired[float]
     link: NotRequired[Link]
-    priorMean: NotRequired[DenseVector | None]
-    priorCovariance: NotRequired[DenseMatrix | None]
+    priorMean: NotRequired[Sequence[float] | None]
+    priorCovariance: NotRequired[Sequence[Sequence[float]] | None]
 
 
 class StatSpecBayesianRegression(TypedDict):
@@ -1818,16 +1818,6 @@ LinkLog: TypeAlias = "Literal['log'] | LinkLogKeyed"
 Link: TypeAlias = "LinkIdentity | LinkLogit | LinkLog"
 
 
-class DenseVector(TypedDict):
-    values: Sequence[float]
-
-
-class DenseMatrix(TypedDict):
-    rows: int
-    cols: int
-    values: Sequence[float]
-
-
 class OptimizerSpecSgdPayload(TypedDict):
     learningRate: NotRequired[ScalarExpr]
 
@@ -1991,16 +1981,6 @@ class UnivariateBanditSpecExp3(TypedDict):
     exp3: UnivariateBanditSpecExp3Payload
 
 
-class UnivariateBanditSpecTrackedPayload(TypedDict):
-    inner: UnivariateBanditSpec
-    chooseTemplate: NotRequired[SeriesStatSpec | None]
-    updateArmRewardTemplate: NotRequired[PairedStatSpec | None]
-
-
-class UnivariateBanditSpecTracked(TypedDict):
-    tracked: UnivariateBanditSpecTrackedPayload
-
-
 class UnivariateBanditSpecTopTwoThompsonPayload(TypedDict):
     nbrArms: int
     policy: ThompsonSampling
@@ -2012,7 +1992,7 @@ class UnivariateBanditSpecTopTwoThompson(TypedDict):
     topTwoThompson: UnivariateBanditSpecTopTwoThompsonPayload
 
 
-UnivariateBanditSpec: TypeAlias = "UnivariateBanditSpecMultiArmed | UnivariateBanditSpecRouletteWheel | UnivariateBanditSpecExp3 | UnivariateBanditSpecTracked | UnivariateBanditSpecTopTwoThompson"
+UnivariateBanditSpec: TypeAlias = "UnivariateBanditSpecMultiArmed | UnivariateBanditSpecRouletteWheel | UnivariateBanditSpecExp3 | UnivariateBanditSpecTopTwoThompson"
 
 
 class BanditPolicySpecThompsonSamplingPayload(TypedDict):
@@ -2224,25 +2204,9 @@ class PosteriorCompositePosterior(TypedDict):
 Posterior: TypeAlias = "PosteriorBetaPosterior | PosteriorPoissonGammaPosterior | PosteriorExponentialGammaPosterior | PosteriorNormalGammaPosterior | PosteriorLogNormalGammaPosterior | PosteriorCompositePosterior"
 
 
-PairedStatSpec: TypeAlias = "StatSpecNamed | StatSpecProject | StatSpecAsPaired | StatSpecPairedGroup | StatSpecPairedSum | StatSpecUnivariateRegression | StatSpecAuc | StatSpecReliability | StatSpecConfusionMatrix | StatSpecWithWeight | StatSpecWindow | StatSpecTransformPair | StatSpecFilter | StatSpecFoldPaired | StatSpecWeightBy | StatSpecThrottle | StatSpecFeedback | StatSpecSample"
-
-
 class ThompsonSampling(TypedDict):
     arm: Arm
     posterior: Posterior
-
-
-class ContextualBanditSpecTrackedPayload(TypedDict):
-    inner: ContextualBanditSpec
-    contextFeatureSize: int
-    chooseTemplate: NotRequired[RegressionStatSpec | None]
-    updateJointTemplate: NotRequired[RegressionStatSpec | None]
-    updateMarginalTemplate: NotRequired[RegressionStatSpec | None]
-    updateArmRewardTemplate: NotRequired[PairedStatSpec | None]
-
-
-class ContextualBanditSpecTracked(TypedDict):
-    tracked: ContextualBanditSpecTrackedPayload
 
 
 class ContextualBanditSpecRegressionContextualPayload(TypedDict):
@@ -2257,7 +2221,7 @@ class ContextualBanditSpecRegressionContextual(TypedDict):
     regressionContextual: ContextualBanditSpecRegressionContextualPayload
 
 
-ContextualBanditSpec: TypeAlias = "ContextualBanditSpecTracked | ContextualBanditSpecRegressionContextual"
+ContextualBanditSpec: TypeAlias = "ContextualBanditSpecRegressionContextual"
 
 
 class RegressionPosteriorPointPosteriorKeyed(TypedDict):

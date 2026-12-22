@@ -3158,7 +3158,6 @@ type StatSpecNamed struct {
 func (StatSpecNamed) isStatSpec()           {}
 func (StatSpecNamed) isSeriesStatSpec()     {}
 func (StatSpecNamed) isRegressionStatSpec() {}
-func (StatSpecNamed) isPairedStatSpec()     {}
 func (StatSpecNamed) isStatistic()          {}
 
 // MarshalJSON writes the variant under its wire key.
@@ -3197,7 +3196,6 @@ type StatSpecProject struct {
 
 func (StatSpecProject) isStatSpec()       {}
 func (StatSpecProject) isSeriesStatSpec() {}
-func (StatSpecProject) isPairedStatSpec() {}
 func (StatSpecProject) isStatistic()      {}
 
 // MarshalJSON writes the variant under its wire key.
@@ -3994,7 +3992,6 @@ type StatSpecWithWeight struct {
 func (StatSpecWithWeight) isStatSpec()           {}
 func (StatSpecWithWeight) isSeriesStatSpec()     {}
 func (StatSpecWithWeight) isRegressionStatSpec() {}
-func (StatSpecWithWeight) isPairedStatSpec()     {}
 func (StatSpecWithWeight) isStatistic()          {}
 
 // MarshalJSON writes the variant under its wire key.
@@ -4200,7 +4197,6 @@ type StatSpecWindow struct {
 
 func (StatSpecWindow) isStatSpec()       {}
 func (StatSpecWindow) isSeriesStatSpec() {}
-func (StatSpecWindow) isPairedStatSpec() {}
 func (StatSpecWindow) isStatistic()      {}
 
 // MarshalJSON writes the variant under its wire key.
@@ -4283,7 +4279,6 @@ type StatSpecFilter struct {
 func (StatSpecFilter) isStatSpec()           {}
 func (StatSpecFilter) isSeriesStatSpec()     {}
 func (StatSpecFilter) isRegressionStatSpec() {}
-func (StatSpecFilter) isPairedStatSpec()     {}
 func (StatSpecFilter) isStatistic()          {}
 
 // MarshalJSON writes the variant under its wire key.
@@ -4323,7 +4318,6 @@ type StatSpecWeightBy struct {
 func (StatSpecWeightBy) isStatSpec()           {}
 func (StatSpecWeightBy) isSeriesStatSpec()     {}
 func (StatSpecWeightBy) isRegressionStatSpec() {}
-func (StatSpecWeightBy) isPairedStatSpec()     {}
 func (StatSpecWeightBy) isStatistic()          {}
 
 // MarshalJSON writes the variant under its wire key.
@@ -4363,7 +4357,6 @@ type StatSpecThrottle struct {
 func (StatSpecThrottle) isStatSpec()           {}
 func (StatSpecThrottle) isSeriesStatSpec()     {}
 func (StatSpecThrottle) isRegressionStatSpec() {}
-func (StatSpecThrottle) isPairedStatSpec()     {}
 func (StatSpecThrottle) isStatistic()          {}
 
 // MarshalJSON writes the variant under its wire key.
@@ -4602,7 +4595,6 @@ type StatSpecFeedback struct {
 func (StatSpecFeedback) isStatSpec()           {}
 func (StatSpecFeedback) isSeriesStatSpec()     {}
 func (StatSpecFeedback) isRegressionStatSpec() {}
-func (StatSpecFeedback) isPairedStatSpec()     {}
 func (StatSpecFeedback) isStatistic()          {}
 
 // MarshalJSON writes the variant under its wire key.
@@ -4658,7 +4650,6 @@ type StatSpecSample struct {
 func (StatSpecSample) isStatSpec()           {}
 func (StatSpecSample) isSeriesStatSpec()     {}
 func (StatSpecSample) isRegressionStatSpec() {}
-func (StatSpecSample) isPairedStatSpec()     {}
 func (StatSpecSample) isStatistic()          {}
 
 // MarshalJSON writes the variant under its wire key.
@@ -4943,9 +4934,8 @@ type StatSpecAsPaired struct {
 	Response ScalarExpr `json:"response,omitempty"`
 }
 
-func (StatSpecAsPaired) isStatSpec()       {}
-func (StatSpecAsPaired) isPairedStatSpec() {}
-func (StatSpecAsPaired) isStatistic()      {}
+func (StatSpecAsPaired) isStatSpec()  {}
+func (StatSpecAsPaired) isStatistic() {}
 
 // MarshalJSON writes the variant under its wire key.
 func (value StatSpecAsPaired) MarshalJSON() ([]byte, error) {
@@ -4985,9 +4975,8 @@ type StatSpecPairedGroup struct {
 	Stats map[string]StatSpec `json:"stats"`
 }
 
-func (StatSpecPairedGroup) isStatSpec()       {}
-func (StatSpecPairedGroup) isPairedStatSpec() {}
-func (StatSpecPairedGroup) isStatistic()      {}
+func (StatSpecPairedGroup) isStatSpec()  {}
+func (StatSpecPairedGroup) isStatistic() {}
 
 // MarshalJSON writes the variant under its wire key.
 func (value StatSpecPairedGroup) MarshalJSON() ([]byte, error) {
@@ -5013,9 +5002,8 @@ func (value *StatSpecPairedGroup) decodeMembers(raw json.RawMessage) error {
 // StatSpecPairedSum is {"pairedSum": {...}}, or "pairedSum" when empty.
 type StatSpecPairedSum struct{}
 
-func (StatSpecPairedSum) isStatSpec()       {}
-func (StatSpecPairedSum) isPairedStatSpec() {}
-func (StatSpecPairedSum) isStatistic()      {}
+func (StatSpecPairedSum) isStatSpec()  {}
+func (StatSpecPairedSum) isStatistic() {}
 
 // MarshalJSON writes the variant under its wire key.
 func (value StatSpecPairedSum) MarshalJSON() ([]byte, error) {
@@ -5036,9 +5024,8 @@ type StatSpecUnivariateRegression struct {
 	Penalty Penalty `json:"penalty,omitempty"`
 }
 
-func (StatSpecUnivariateRegression) isStatSpec()       {}
-func (StatSpecUnivariateRegression) isPairedStatSpec() {}
-func (StatSpecUnivariateRegression) isStatistic()      {}
+func (StatSpecUnivariateRegression) isStatSpec()  {}
+func (StatSpecUnivariateRegression) isStatistic() {}
 
 // MarshalJSON writes the variant under its wire key.
 func (value StatSpecUnivariateRegression) MarshalJSON() ([]byte, error) {
@@ -5066,9 +5053,8 @@ type StatSpecAuc struct {
 	UpperBound *float64 `json:"upperBound,omitempty"`
 }
 
-func (StatSpecAuc) isStatSpec()       {}
-func (StatSpecAuc) isPairedStatSpec() {}
-func (StatSpecAuc) isStatistic()      {}
+func (StatSpecAuc) isStatSpec()  {}
+func (StatSpecAuc) isStatistic() {}
 
 // MarshalJSON writes the variant under its wire key.
 func (value StatSpecAuc) MarshalJSON() ([]byte, error) {
@@ -5104,9 +5090,8 @@ type StatSpecReliability struct {
 	NumBins int64 `json:"numBins"`
 }
 
-func (StatSpecReliability) isStatSpec()       {}
-func (StatSpecReliability) isPairedStatSpec() {}
-func (StatSpecReliability) isStatistic()      {}
+func (StatSpecReliability) isStatSpec()  {}
+func (StatSpecReliability) isStatistic() {}
 
 // MarshalJSON writes the variant under its wire key.
 func (value StatSpecReliability) MarshalJSON() ([]byte, error) {
@@ -5134,9 +5119,8 @@ type StatSpecConfusionMatrix struct {
 	NumClasses int64 `json:"numClasses"`
 }
 
-func (StatSpecConfusionMatrix) isStatSpec()       {}
-func (StatSpecConfusionMatrix) isPairedStatSpec() {}
-func (StatSpecConfusionMatrix) isStatistic()      {}
+func (StatSpecConfusionMatrix) isStatSpec()  {}
+func (StatSpecConfusionMatrix) isStatistic() {}
 
 // MarshalJSON writes the variant under its wire key.
 func (value StatSpecConfusionMatrix) MarshalJSON() ([]byte, error) {
@@ -5166,9 +5150,8 @@ type StatSpecTransformPair struct {
 	YExpr ScalarExpr `json:"yExpr"`
 }
 
-func (StatSpecTransformPair) isStatSpec()       {}
-func (StatSpecTransformPair) isPairedStatSpec() {}
-func (StatSpecTransformPair) isStatistic()      {}
+func (StatSpecTransformPair) isStatSpec()  {}
+func (StatSpecTransformPair) isStatistic() {}
 
 // MarshalJSON writes the variant under its wire key.
 func (value StatSpecTransformPair) MarshalJSON() ([]byte, error) {
@@ -5211,9 +5194,8 @@ type StatSpecFoldPaired struct {
 	Expr  ScalarExpr `json:"expr"`
 }
 
-func (StatSpecFoldPaired) isStatSpec()       {}
-func (StatSpecFoldPaired) isPairedStatSpec() {}
-func (StatSpecFoldPaired) isStatistic()      {}
+func (StatSpecFoldPaired) isStatSpec()  {}
+func (StatSpecFoldPaired) isStatistic() {}
 
 // MarshalJSON writes the variant under its wire key.
 func (value StatSpecFoldPaired) MarshalJSON() ([]byte, error) {
@@ -5744,11 +5726,11 @@ func (value *StatSpecRegressionGroup) decodeMembers(raw json.RawMessage) error {
 
 // StatSpecBayesianRegression is {"bayesianRegression": {...}}.
 type StatSpecBayesianRegression struct {
-	FeatureSize     int64        `json:"featureSize"`
-	PriorVariance   *float64     `json:"priorVariance,omitempty"`
-	Link            Link         `json:"link,omitempty"`
-	PriorMean       *DenseVector `json:"priorMean,omitempty"`
-	PriorCovariance *DenseMatrix `json:"priorCovariance,omitempty"`
+	FeatureSize     int64       `json:"featureSize"`
+	PriorVariance   *float64    `json:"priorVariance,omitempty"`
+	Link            Link        `json:"link,omitempty"`
+	PriorMean       []float64   `json:"priorMean,omitempty"`
+	PriorCovariance [][]float64 `json:"priorCovariance,omitempty"`
 }
 
 func (StatSpecBayesianRegression) isStatSpec()           {}
@@ -5784,12 +5766,12 @@ func (value *StatSpecBayesianRegression) decodeMembers(raw json.RawMessage) erro
 		}
 	}
 	if member, ok := found["priorMean"]; ok {
-		if value.PriorMean, err = pointerOf(decodeJSON[DenseVector])(member); err != nil {
+		if value.PriorMean, err = listOf(decodeJSON[float64])(member); err != nil {
 			return memberError("priorMean", err)
 		}
 	}
 	if member, ok := found["priorCovariance"]; ok {
-		if value.PriorCovariance, err = pointerOf(decodeJSON[DenseMatrix])(member); err != nil {
+		if value.PriorCovariance, err = listOf(listOf(decodeJSON[float64]))(member); err != nil {
 			return memberError("priorCovariance", err)
 		}
 	}
@@ -8389,70 +8371,6 @@ func unmarshalLink(raw json.RawMessage) (Link, error) {
 	return nil, unknownKey("Link", key)
 }
 
-type DenseVector struct {
-	Values []float64 `json:"values"`
-}
-
-func (value *DenseVector) decodeMembers(raw json.RawMessage) error {
-	found, err := members(raw)
-	if err != nil {
-		return err
-	}
-	if member, ok := found["values"]; ok {
-		if value.Values, err = listOf(decodeJSON[float64])(member); err != nil {
-			return memberError("values", err)
-		}
-	} else {
-		return missingMember("values")
-	}
-	return nil
-}
-
-// UnmarshalJSON decodes the record, including the unions it holds.
-func (value *DenseVector) UnmarshalJSON(raw []byte) error {
-	return value.decodeMembers(raw)
-}
-
-type DenseMatrix struct {
-	Rows   int64     `json:"rows"`
-	Cols   int64     `json:"cols"`
-	Values []float64 `json:"values"`
-}
-
-func (value *DenseMatrix) decodeMembers(raw json.RawMessage) error {
-	found, err := members(raw)
-	if err != nil {
-		return err
-	}
-	if member, ok := found["rows"]; ok {
-		if value.Rows, err = decodeJSON[int64](member); err != nil {
-			return memberError("rows", err)
-		}
-	} else {
-		return missingMember("rows")
-	}
-	if member, ok := found["cols"]; ok {
-		if value.Cols, err = decodeJSON[int64](member); err != nil {
-			return memberError("cols", err)
-		}
-	} else {
-		return missingMember("cols")
-	}
-	if member, ok := found["values"]; ok {
-		if value.Values, err = listOf(decodeJSON[float64])(member); err != nil {
-			return memberError("values", err)
-		}
-	} else {
-		return missingMember("values")
-	}
-	return nil
-}
-
-// UnmarshalJSON decodes the record, including the unions it holds.
-func (value *DenseMatrix) UnmarshalJSON(raw []byte) error {
-	return value.decodeMembers(raw)
-}
-
 // OptimizerSpec is one of: OptimizerSpecSgd, OptimizerSpecAdam.
 type OptimizerSpec interface {
 	isOptimizerSpec()
@@ -9093,7 +9011,7 @@ func (value *SolverSettings) UnmarshalJSON(raw []byte) error {
 	return value.decodeMembers(raw)
 }
 
-// UnivariateBanditSpec is one of: UnivariateBanditSpecMultiArmed, UnivariateBanditSpecRouletteWheel, UnivariateBanditSpecExp3, UnivariateBanditSpecTracked, UnivariateBanditSpecTopTwoThompson.
+// UnivariateBanditSpec is one of: UnivariateBanditSpecMultiArmed, UnivariateBanditSpecRouletteWheel, UnivariateBanditSpecExp3, UnivariateBanditSpecTopTwoThompson.
 type UnivariateBanditSpec interface {
 	Statistic
 	isUnivariateBanditSpec()
@@ -9230,47 +9148,6 @@ func (value *UnivariateBanditSpecExp3) decodeMembers(raw json.RawMessage) error 
 	return nil
 }
 
-// UnivariateBanditSpecTracked is {"tracked": {...}}.
-type UnivariateBanditSpecTracked struct {
-	Inner                   UnivariateBanditSpec `json:"inner"`
-	ChooseTemplate          SeriesStatSpec       `json:"chooseTemplate,omitempty"`
-	UpdateArmRewardTemplate PairedStatSpec       `json:"updateArmRewardTemplate,omitempty"`
-}
-
-func (UnivariateBanditSpecTracked) isUnivariateBanditSpec() {}
-func (UnivariateBanditSpecTracked) isStatistic()            {}
-
-// MarshalJSON writes the variant under its wire key.
-func (value UnivariateBanditSpecTracked) MarshalJSON() ([]byte, error) {
-	type payload UnivariateBanditSpecTracked
-	return marshalKeyed("tracked", payload(value), false)
-}
-
-func (value *UnivariateBanditSpecTracked) decodeMembers(raw json.RawMessage) error {
-	found, err := members(raw)
-	if err != nil {
-		return err
-	}
-	if member, ok := found["inner"]; ok {
-		if value.Inner, err = unmarshalUnivariateBanditSpec(member); err != nil {
-			return memberError("inner", err)
-		}
-	} else {
-		return missingMember("inner")
-	}
-	if member, ok := found["chooseTemplate"]; ok {
-		if value.ChooseTemplate, err = unmarshalSeriesStatSpec(member); err != nil {
-			return memberError("chooseTemplate", err)
-		}
-	}
-	if member, ok := found["updateArmRewardTemplate"]; ok {
-		if value.UpdateArmRewardTemplate, err = unmarshalPairedStatSpec(member); err != nil {
-			return memberError("updateArmRewardTemplate", err)
-		}
-	}
-	return nil
-}
-
 // UnivariateBanditSpecTopTwoThompson is {"topTwoThompson": {...}}.
 type UnivariateBanditSpecTopTwoThompson struct {
 	NbrArms      int64            `json:"nbrArms"`
@@ -9345,12 +9222,6 @@ func unmarshalUnivariateBanditSpec(raw json.RawMessage) (UnivariateBanditSpec, e
 		var value UnivariateBanditSpecExp3
 		if err := value.decodeMembers(payload); err != nil {
 			return nil, memberError("exp3", err)
-		}
-		return value, nil
-	case "tracked":
-		var value UnivariateBanditSpecTracked
-		if err := value.decodeMembers(payload); err != nil {
-			return nil, memberError("tracked", err)
 		}
 		return value, nil
 	case "topTwoThompson":
@@ -10154,23 +10025,6 @@ func unmarshalPosterior(raw json.RawMessage) (Posterior, error) {
 	return nil, unknownKey("Posterior", key)
 }
 
-// PairedStatSpec is one of: StatSpecNamed, StatSpecProject, StatSpecAsPaired, StatSpecPairedGroup, StatSpecPairedSum, StatSpecUnivariateRegression, StatSpecAuc, StatSpecReliability, StatSpecConfusionMatrix, StatSpecWithWeight, StatSpecWindow, StatSpecTransformPair, StatSpecFilter, StatSpecFoldPaired, StatSpecWeightBy, StatSpecThrottle, StatSpecFeedback, StatSpecSample.
-type PairedStatSpec interface {
-	StatSpec
-	isPairedStatSpec()
-}
-
-func unmarshalPairedStatSpec(raw json.RawMessage) (PairedStatSpec, error) {
-	value, err := unmarshalStatSpec(raw)
-	if err != nil || value == nil {
-		return nil, err
-	}
-	if narrowed, ok := value.(PairedStatSpec); ok {
-		return narrowed, nil
-	}
-	return nil, unknownKey("PairedStatSpec", wireKey(raw))
-}
-
 type ThompsonSampling struct {
 	Arm       Arm       `json:"arm"`
 	Posterior Posterior `json:"posterior"`
@@ -10203,71 +10057,10 @@ func (value *ThompsonSampling) UnmarshalJSON(raw []byte) error {
 	return value.decodeMembers(raw)
 }
 
-// ContextualBanditSpec is one of: ContextualBanditSpecTracked, ContextualBanditSpecRegressionContextual.
+// ContextualBanditSpec is one of: ContextualBanditSpecRegressionContextual.
 type ContextualBanditSpec interface {
 	Statistic
 	isContextualBanditSpec()
-}
-
-// ContextualBanditSpecTracked is {"tracked": {...}}.
-type ContextualBanditSpecTracked struct {
-	Inner                   ContextualBanditSpec `json:"inner"`
-	ContextFeatureSize      int64                `json:"contextFeatureSize"`
-	ChooseTemplate          RegressionStatSpec   `json:"chooseTemplate,omitempty"`
-	UpdateJointTemplate     RegressionStatSpec   `json:"updateJointTemplate,omitempty"`
-	UpdateMarginalTemplate  RegressionStatSpec   `json:"updateMarginalTemplate,omitempty"`
-	UpdateArmRewardTemplate PairedStatSpec       `json:"updateArmRewardTemplate,omitempty"`
-}
-
-func (ContextualBanditSpecTracked) isContextualBanditSpec() {}
-func (ContextualBanditSpecTracked) isStatistic()            {}
-
-// MarshalJSON writes the variant under its wire key.
-func (value ContextualBanditSpecTracked) MarshalJSON() ([]byte, error) {
-	type payload ContextualBanditSpecTracked
-	return marshalKeyed("tracked", payload(value), false)
-}
-
-func (value *ContextualBanditSpecTracked) decodeMembers(raw json.RawMessage) error {
-	found, err := members(raw)
-	if err != nil {
-		return err
-	}
-	if member, ok := found["inner"]; ok {
-		if value.Inner, err = unmarshalContextualBanditSpec(member); err != nil {
-			return memberError("inner", err)
-		}
-	} else {
-		return missingMember("inner")
-	}
-	if member, ok := found["contextFeatureSize"]; ok {
-		if value.ContextFeatureSize, err = decodeJSON[int64](member); err != nil {
-			return memberError("contextFeatureSize", err)
-		}
-	} else {
-		return missingMember("contextFeatureSize")
-	}
-	if member, ok := found["chooseTemplate"]; ok {
-		if value.ChooseTemplate, err = unmarshalRegressionStatSpec(member); err != nil {
-			return memberError("chooseTemplate", err)
-		}
-	}
-	if member, ok := found["updateJointTemplate"]; ok {
-		if value.UpdateJointTemplate, err = unmarshalRegressionStatSpec(member); err != nil {
-			return memberError("updateJointTemplate", err)
-		}
-	}
-	if member, ok := found["updateMarginalTemplate"]; ok {
-		if value.UpdateMarginalTemplate, err = unmarshalRegressionStatSpec(member); err != nil {
-			return memberError("updateMarginalTemplate", err)
-		}
-	}
-	if member, ok := found["updateArmRewardTemplate"]; ok {
-		if value.UpdateArmRewardTemplate, err = unmarshalPairedStatSpec(member); err != nil {
-			return memberError("updateArmRewardTemplate", err)
-		}
-	}
-	return nil
 }
 
 // ContextualBanditSpecRegressionContextual is {"regressionContextual": {...}}.
@@ -10336,12 +10129,6 @@ func unmarshalContextualBanditSpec(raw json.RawMessage) (ContextualBanditSpec, e
 		return nil, err
 	}
 	switch key {
-	case "tracked":
-		var value ContextualBanditSpecTracked
-		if err := value.decodeMembers(payload); err != nil {
-			return nil, memberError("tracked", err)
-		}
-		return value, nil
 	case "regressionContextual":
 		var value ContextualBanditSpecRegressionContextual
 		if err := value.decodeMembers(payload); err != nil {

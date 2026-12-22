@@ -11,13 +11,13 @@ public sealed interface StatSpec : Statistic {
     public data class Named(
         public val name: String,
         public val inner: StatSpec,
-    ) : StatSpec, SeriesStatSpec, RegressionStatSpec, PairedStatSpec
+    ) : StatSpec, SeriesStatSpec, RegressionStatSpec
 
     @Serializable
     public data class Project(
         public val inner: StatSpec,
         public val projection: Projection,
-    ) : StatSpec, SeriesStatSpec, PairedStatSpec {
+    ) : StatSpec, SeriesStatSpec {
         @Serializable
         public enum class Projection { Mad, Covariance, PlattCalibration, Accuracy }
     }
@@ -147,7 +147,7 @@ public sealed interface StatSpec : Statistic {
     public data class WithWeight(
         public val inner: StatSpec,
         public val weight: Double,
-    ) : StatSpec, SeriesStatSpec, RegressionStatSpec, PairedStatSpec
+    ) : StatSpec, SeriesStatSpec, RegressionStatSpec
 
     @Serializable
     public data class AsSeries(
@@ -181,7 +181,7 @@ public sealed interface StatSpec : Statistic {
         public val inner: StatSpec,
         public val durationMillis: Long,
         public val slices: Long? = null,
-    ) : StatSpec, SeriesStatSpec, PairedStatSpec
+    ) : StatSpec, SeriesStatSpec
 
     @Serializable
     public data class Transform(
@@ -193,19 +193,19 @@ public sealed interface StatSpec : Statistic {
     public data class Filter(
         public val inner: StatSpec,
         public val pred: StatBoolExpr,
-    ) : StatSpec, SeriesStatSpec, RegressionStatSpec, PairedStatSpec
+    ) : StatSpec, SeriesStatSpec, RegressionStatSpec
 
     @Serializable
     public data class WeightBy(
         public val inner: StatSpec,
         public val expr: ScalarExpr,
-    ) : StatSpec, SeriesStatSpec, RegressionStatSpec, PairedStatSpec
+    ) : StatSpec, SeriesStatSpec, RegressionStatSpec
 
     @Serializable
     public data class Throttle(
         public val inner: StatSpec,
         public val every: Long,
-    ) : StatSpec, SeriesStatSpec, RegressionStatSpec, PairedStatSpec
+    ) : StatSpec, SeriesStatSpec, RegressionStatSpec
 
     @Serializable
     public data class Derivative(
@@ -248,14 +248,14 @@ public sealed interface StatSpec : Statistic {
         public val project: ScalarExpr,
         public val primaryX: StatSpec? = null,
         public val primaryY: StatSpec? = null,
-    ) : StatSpec, SeriesStatSpec, RegressionStatSpec, PairedStatSpec
+    ) : StatSpec, SeriesStatSpec, RegressionStatSpec
 
     @Serializable
     public data class Sample(
         public val inner: StatSpec,
         public val rate: Double,
         public val seed: Long,
-    ) : StatSpec, SeriesStatSpec, RegressionStatSpec, PairedStatSpec
+    ) : StatSpec, SeriesStatSpec, RegressionStatSpec
 
     @Serializable
     public data class Group(
@@ -305,50 +305,50 @@ public sealed interface StatSpec : Statistic {
         public val inner: StatSpec,
         public val features: VectorExpr,
         public val response: ScalarExpr? = null,
-    ) : StatSpec, PairedStatSpec
+    ) : StatSpec
 
     @Serializable
     public data class PairedGroup(
         public val stats: Map<String, StatSpec>,
-    ) : StatSpec, PairedStatSpec
+    ) : StatSpec
 
     @Serializable
-    public data object PairedSum : StatSpec, PairedStatSpec
+    public data object PairedSum : StatSpec
 
     @Serializable
     public data class UnivariateRegression(
         public val penalty: Penalty? = null,
-    ) : StatSpec, PairedStatSpec
+    ) : StatSpec
 
     @Serializable
     public data class Auc(
         public val numBins: Long? = null,
         public val lowerBound: Double? = null,
         public val upperBound: Double? = null,
-    ) : StatSpec, PairedStatSpec
+    ) : StatSpec
 
     @Serializable
     public data class Reliability(
         public val numBins: Long,
-    ) : StatSpec, PairedStatSpec
+    ) : StatSpec
 
     @Serializable
     public data class ConfusionMatrix(
         public val numClasses: Long,
-    ) : StatSpec, PairedStatSpec
+    ) : StatSpec
 
     @Serializable
     public data class TransformPair(
         public val inner: StatSpec,
         public val xExpr: ScalarExpr,
         public val yExpr: ScalarExpr,
-    ) : StatSpec, PairedStatSpec
+    ) : StatSpec
 
     @Serializable
     public data class FoldPaired(
         public val inner: StatSpec,
         public val expr: ScalarExpr,
-    ) : StatSpec, PairedStatSpec
+    ) : StatSpec
 
     @Serializable
     public data class VectorGroup(
@@ -439,8 +439,8 @@ public sealed interface StatSpec : Statistic {
         public val featureSize: Long,
         public val priorVariance: Double? = null,
         public val link: Link? = null,
-        public val priorMean: DenseVector? = null,
-        public val priorCovariance: DenseMatrix? = null,
+        public val priorMean: List<Double>? = null,
+        public val priorCovariance: List<List<Double>>? = null,
     ) : StatSpec, RegressionStatSpec
 
     @Serializable
