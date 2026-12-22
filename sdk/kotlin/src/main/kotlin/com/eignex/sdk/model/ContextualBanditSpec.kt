@@ -8,16 +8,6 @@ import kotlinx.serialization.Serializable
 @Serializable(with = ContextualBanditSpecSerializer::class)
 public sealed interface ContextualBanditSpec : Statistic {
     @Serializable
-    public data class Tracked(
-        public val inner: ContextualBanditSpec,
-        public val contextFeatureSize: Long,
-        public val chooseTemplate: RegressionStatSpec? = null,
-        public val updateJointTemplate: RegressionStatSpec? = null,
-        public val updateMarginalTemplate: RegressionStatSpec? = null,
-        public val updateArmRewardTemplate: PairedStatSpec? = null,
-    ) : ContextualBanditSpec
-
-    @Serializable
     public data class RegressionContextual(
         public val nbrArms: Long,
         public val regression: RegressionStatSpec,
@@ -33,7 +23,6 @@ public object ContextualBanditSpecSerializer : CompactSerializer<ContextualBandi
     ModelCatalog.catalog,
     {
         listOf(
-            jsonNode<ContextualBanditSpec.Tracked>("tracked"),
             jsonNode<ContextualBanditSpec.RegressionContextual>("regressionContextual"),
         )
     },

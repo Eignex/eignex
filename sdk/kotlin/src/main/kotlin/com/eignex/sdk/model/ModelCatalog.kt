@@ -16,19 +16,7 @@ import kotlin.reflect.KClass
 
 /** Compact vocabularies of the model definition, and the JSON format the server reads. */
 public object ModelCatalog {
-    // Variants whose key another member of a composite also uses, tried in member order.
-    private val shared: Map<KClass<*>, KSerializer<*>> = mapOf(
-        UnivariateBanditSpec.Tracked::class to UnivariateBanditSpec.Tracked.serializer(),
-        ContextualBanditSpec.Tracked::class to ContextualBanditSpec.Tracked.serializer(),
-    )
-
     public val catalog: JsonNodeCatalog = JsonNodeCatalog(
-        resolve = { candidates, payload ->
-            candidates.firstOrNull { candidate ->
-                val serializer = shared[candidate.type] ?: return@firstOrNull false
-                runCatching { json.decodeFromJsonElement(serializer, payload) }.isSuccess
-            } ?: candidates.first()
-        },
         serializers = {
             listOf(
                 VarSpecSerializer,
@@ -53,7 +41,6 @@ public object ModelCatalog {
                 BanditPolicySpecSerializer,
                 ArmSerializer,
                 PosteriorSerializer,
-                PairedStatSpecSerializer,
                 ContextualBanditSpecSerializer,
                 RegressionPosteriorSerializer,
                 StatisticSerializer,

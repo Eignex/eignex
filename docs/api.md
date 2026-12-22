@@ -379,6 +379,13 @@ monotonic within a process. Reads can specify
 `GET /v1/models/{id}?timestampNanos=...` in that same clock domain.
 Undefined or non-finite statistical outputs are JSON `null`.
 
+For `bayesianRegression`, supply `priorMean` as a list of coefficients and
+`priorCovariance` as a list of rows, for example `[1,2]` and `[[2,0],[0,3]]`.
+When migrating a definition, unwrap the mean's `values` and convert each
+column-major covariance buffer into rows. Regression responses keep the
+`{"values":[...]}` vector format and `{"rows":2,"cols":2,"values":[...]}`
+matrix format with values in column-major order.
+
 For example, create a two-arm bandit:
 
 ```json
@@ -407,8 +414,14 @@ A contextual example:
 
 Propose with `{"x":[1.0,2.0]}` and observe with that same context, the chosen arm,
 and the reward. Bandit state includes an `arms` array; pooled regressors also
-include `global`. Tracked bandits and grouped statistics retain their native
-snapshot structure. `/reset` restores a standalone stat or bandit to its baseline.
+include `global`. Grouped statistics retain their native snapshot structure.
+`/reset` restores a standalone stat or bandit to its baseline.
+
+Kumulant retired the `tracked` bandit wrapper. Before upgrading, export any
+metrics you need from existing tracked models. Create a new model with the
+former `inner` definition as its `stat` and record choices and rewards separately.
+The server rejects tracked definitions with HTTP 400. Saved tracked states
+cannot be restored into an unwrapped bandit.
 
 ## Statistical inputs in decision constraints
 

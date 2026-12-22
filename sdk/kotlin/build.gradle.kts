@@ -22,14 +22,14 @@ val ktorVersion = "3.6.0"
 
 // The server reaches skema through Combo's snapshot metadata; pin the same build here so one
 // version serves both. The KMP root redirects to the mutable JVM snapshot, so pin that too.
-val skemaPin = "0.4.1-20261116.152019-3"
+val skemaPin = "0.4.1-ci.50741204791.1-20261221.061428-1"
 
 dependencies {
     api("com.eignex:skema:$skemaPin") { version { strictly(skemaPin) } }
     constraints {
         api("com.eignex:skema-jvm:$skemaPin") { version { strictly(skemaPin) } }
     }
-    api("org.jetbrains.kotlinx:kotlinx-serialization-json:1.12.0")
+    api("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     api("io.ktor:ktor-client-core:$ktorVersion")
     implementation("io.ktor:ktor-client-cio:$ktorVersion")
     implementation("com.eignex:kencode:1.4.0")

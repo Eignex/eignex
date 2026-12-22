@@ -1,22 +1,21 @@
 package com.eignex.server.model
 
-import com.eignex.util.time.epochNanos
-import com.eignex.koblas.DenseVector
-import com.eignex.koblas.Vector
 import com.eignex.kumulant.bandit.Bandit
 import com.eignex.kumulant.bandit.ContextualBandit
 import com.eignex.kumulant.bandit.PerArmBandit
-import com.eignex.kumulant.bandit.TrackedContextualBandit
-import com.eignex.kumulant.bandit.TrackedUnivariateBandit
 import com.eignex.kumulant.bandit.UnivariateBandit
 import com.eignex.kumulant.bandit.contextual.ContextualBanditSpec
 import com.eignex.kumulant.bandit.contextual.RegressionContextualBandit
+import com.eignex.kumulant.bandit.contextual.RegressionContextualSpec
 import com.eignex.kumulant.bandit.materialize
 import com.eignex.kumulant.bandit.univariate.UnivariateBanditSpec
 import com.eignex.kumulant.core.*
 import com.eignex.kumulant.schema.runtime.materialize
 import com.eignex.kumulant.schema.spec.StatSpec
 import com.eignex.skema.SchemaJson
+import com.eignex.util.linalg.DenseVector
+import com.eignex.util.linalg.Vector
+import com.eignex.util.time.epochNanos
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.*
 import kotlin.random.Random
@@ -80,10 +79,10 @@ sealed class StatisticResource : AutoCloseable {
                     is StatSpec -> AccumulatorResource(spec.materialize())
 
                     is UnivariateBanditSpec ->
-                        BanditResource(spec.materialize(Random(seed), nowNanos = ::epochNanos))
+                        BanditResource(spec.materialize(Random(seed)))
 
-                    is ContextualBanditSpec ->
-                        BanditResource(spec.materialize(Random(seed), nowNanos = ::epochNanos))
+                    is RegressionContextualSpec<*> ->
+                        BanditResource(spec.materialize(Random(seed)), spec.regression.materialize().featureSize)
 
                     else -> error("unsupported Kumulant specification")
                 }
@@ -160,7 +159,10 @@ private class AccumulatorResource(private val stat: Stat<*>) : StatisticResource
     }
 }
 
-private class BanditResource(private val bandit: Bandit) : StatisticResource() {
+private class BanditResource(
+    private val bandit: Bandit,
+    private val contextSize: Int? = null,
+) : StatisticResource() {
     override val type = "kumulant.bandit"
     override val canChoose = true
 
@@ -180,7 +182,7 @@ private class BanditResource(private val bandit: Bandit) : StatisticResource() {
 
             is ContextualBandit -> {
                 observation.only("arm", "x", "reward", "weight")
-                bandit.update(arm, bandit.context(observation), reward, weight)
+                bandit.update(arm, context(observation), reward, weight)
             }
         }
         return snapshot()
@@ -195,7 +197,7 @@ private class BanditResource(private val bandit: Bandit) : StatisticResource() {
 
             is ContextualBandit -> {
                 request.only("x")
-                bandit.choose(bandit.context(request))
+                bandit.choose(context(request))
             }
 
             else -> error("unsupported bandit")
@@ -208,6 +210,11 @@ private class BanditResource(private val bandit: Bandit) : StatisticResource() {
         return snapshot()
     }
 
+    private fun context(request: JsonObject): Vector {
+        val size = checkNotNull(contextSize)
+        return request.vector("x").also { require(it.size == size) { "x must contain $size features" } }
+    }
+
     override fun exportState() = ResourceState(bandit.exportState())
 
     override fun validateState(state: ResourceState) = bandit.validateState(state.state)
@@ -215,37 +222,12 @@ private class BanditResource(private val bandit: Bandit) : StatisticResource() {
     override fun restoreState(state: ResourceState) = bandit.restoreState(state.state)
 }
 
-private fun ContextualBandit.context(request: JsonObject): Vector {
-    val size = when (this) {
-        is RegressionContextualBandit<*> -> armStat(0).featureSize
-        is TrackedContextualBandit<*> -> contextFeatureSize
-        else -> error("unsupported contextual bandit")
-    }
-    return request.vector("x").also { require(it.size == size) { "x must contain $size features" } }
-}
-
 private fun Bandit.snapshotJson(): JsonObject = buildJsonObject {
-    when (val bandit = this@snapshotJson) {
-        is PerArmBandit<*> -> put("arms", JsonArray(bandit.snapshot().map(::encodeStatisticResult)))
-
-        is TrackedUnivariateBandit<*> -> {
-            put("inner", bandit.inner.snapshotJson())
-            bandit.chooseResult()?.let { put("choose", encodeStatisticResult(it)) }
-            bandit.updateArmRewardResult()?.let { put("updateArmReward", encodeStatisticResult(it)) }
-        }
-
-        is TrackedContextualBandit<*> -> {
-            put("inner", bandit.inner.snapshotJson())
-            bandit.chooseResult()?.let { put("choose", encodeStatisticResult(it)) }
-            bandit.updateJointResult()?.let { put("updateJoint", encodeStatisticResult(it)) }
-            bandit.updateMarginalResult()?.let { put("updateMarginal", encodeStatisticResult(it)) }
-            bandit.updateArmRewardResult()?.let { put("updateArmReward", encodeStatisticResult(it)) }
-        }
-
-        else -> error("unsupported bandit snapshot")
-    }
-    if (this@snapshotJson is RegressionContextualBandit<*>) {
-        globalSnapshot()?.let { put("global", encodeStatisticResult(it)) }
+    val bandit = this@snapshotJson
+    check(bandit is PerArmBandit<*>) { "unsupported bandit snapshot" }
+    put("arms", JsonArray(bandit.snapshot().map(::encodeStatisticResult)))
+    if (bandit is RegressionContextualBandit<*>) {
+        bandit.globalSnapshot()?.let { put("global", encodeStatisticResult(it)) }
     }
 }
 
