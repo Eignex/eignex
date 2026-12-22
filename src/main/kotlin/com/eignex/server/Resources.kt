@@ -32,7 +32,6 @@ import com.eignex.klause.model.*
 import com.eignex.klause.propagation.bake
 import com.eignex.klause.schema.*
 import com.eignex.klause.solver.SolveResult
-import com.eignex.klause.solver.objective.LinearObjective
 import com.eignex.klause.solver.result.MinimizeResult
 import com.eignex.klause.solver.result.QuadraticOptimizationResult
 import com.eignex.klause.util.ExecutionControl
@@ -138,18 +137,16 @@ internal class ProblemResource private constructor(
     private fun recommendNative(
         space: CompiledDecisionSpace, goal: ModelObjective?, given: JsonObject, seed: Long, control: OperationControl,
     ): JsonObject {
-        if (goal == null) return selection(space.solveNative(readContext(space, given),
-            BacktrackParams(maxDecisions = budget.decisions, randomSeed = seed, cancellation = control.cancellation)), null)
-        val objective = goal?.let { space.coordinates.objective(it.name) } ?: LinearObjective()
-        val result = space.minimizeNative(
-            if (goal?.ascending == false) objective.negated() else objective, readContext(space, given),
-            BacktrackParams(maxDecisions = budget.decisions, randomSeed = seed, cancellation = control.cancellation),
-        )
+        val context = readContext(space, given)
+        val params = BacktrackParams(maxDecisions = budget.decisions, randomSeed = seed, cancellation = control.cancellation)
+        if (goal == null) return selection(space.solveNative(context, params), null)
+        val objective = space.coordinates.objective(goal.name)
+        val result = space.minimizeNative(if (goal.ascending) objective else objective.negated(), context, params)
         control.checkpoint()
         return buildJsonObject {
             put("status", when (result) {
-                is QuadraticOptimizationResult.Optimal -> if (goal == null) "feasible" else "optimal"
-                is QuadraticOptimizationResult.BestFound -> if (goal == null) "feasible" else "best_found"
+                is QuadraticOptimizationResult.Optimal -> "optimal"
+                is QuadraticOptimizationResult.BestFound -> "best_found"
                 is QuadraticOptimizationResult.UnattainedLimit -> "unattained_limit"
                 is QuadraticOptimizationResult.Unbounded -> "unbounded"
                 is QuadraticOptimizationResult.Infeasible -> "infeasible"
@@ -159,7 +156,7 @@ internal class ProblemResource private constructor(
             if (result is QuadraticOptimizationResult.WithIncumbent) {
                 val assignment = values(compiled, entries, result.incumbent.sample)
                 put("values", assignment)
-                goal?.let { put("objective", buildJsonObject { put("name", it.name); put("value", assignment.getValue(it.name)) }) }
+                put("objective", buildJsonObject { put("name", goal.name); put("value", assignment.getValue(goal.name)) })
             }
         }
     }
