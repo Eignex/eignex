@@ -1,6 +1,6 @@
 package com.eignex.server
 
-import com.eignex.combo.bandit.glm.LinearTrialOptimizer
+import com.eignex.combo.bandit.glm.StreamingLinearOptimizer
 import com.eignex.combo.bo.BayesianOptimizer
 import com.eignex.combo.bo.ForestSurrogate
 import com.eignex.combo.bo.model.BatchForestConfig
@@ -13,7 +13,6 @@ import com.eignex.combo.decisions.BanditSample
 import com.eignex.combo.decisions.CompiledDecisionSpace
 import com.eignex.combo.decisions.DecisionCoordinates
 import com.eignex.combo.decisions.compileSpace
-import com.eignex.combo.decisions.conditionedProblem
 import com.eignex.combo.decisions.minimizeNative
 import com.eignex.combo.decisions.pinFloats
 import com.eignex.combo.decisions.solveNative
@@ -23,7 +22,6 @@ import com.eignex.server.model.ModelObjective
 import com.eignex.server.model.OptimizerState
 import com.eignex.server.model.SolverBudget
 import com.eignex.combo.shared.HybridDescentSession
-import com.eignex.combo.shared.LinearFeatureProjection
 import com.eignex.combo.shared.NoFeasibleSampleException
 import com.eignex.klause.backtrack.BacktrackParams
 import com.eignex.klause.backtrack.BacktrackSolver
@@ -197,37 +195,27 @@ internal class OptimizerResource private constructor(
         candidateBatchSize = budget.candidateBatch,
         poolCapacity = budget.candidatePool,
     )
-    private val projection = SearchTransform(space)
-    private val forest = if (learning == null) BayesianOptimizer(
-        projection, ForestSurrogate(BatchForestConfig(nbrTrees = budget.forestTrees)),
-        acquisitionOptimizer = LocalAndRandomSearch(projection, search),
-        exploration = search,
-        randomSeed = seed,
-        outcome = OutcomeSpec(maximize = maximize),
-        rewards = rewards,
-    ) else null
-    private val linearSession = if (space.coordinates.schema != null) BacktrackSolver(space.problem.bake()).session() else null
+    private val forest = if (learning == null) {
+        val projection = SearchTransform(space)
+        BayesianOptimizer(
+            projection, ForestSurrogate(BatchForestConfig(nbrTrees = budget.forestTrees)),
+            acquisitionOptimizer = LocalAndRandomSearch(projection, search),
+            exploration = search,
+            randomSeed = seed,
+            outcome = OutcomeSpec(maximize = maximize),
+            rewards = rewards,
+        )
+    } else null
     private val linear = learning?.let { config ->
-        LinearTrialOptimizer(
-            LinearFeatureProjection(space), config, search,
-            { objective, pinned ->
-                requireNotNull(linearSession).minimize(objective, BacktrackParams(
-                    maxDecisions = budget.decisions, assumptions = pinned, cancellation = cancellation,
-                )).assignment
-            }, seed, maximize, rewards,
-            contextOptimizer = { objective, pinned, context ->
-                if (space.coordinates.schema == null) {
-                    (space.minimizeNative(objective, context, BacktrackParams(
-                        maxDecisions = budget.decisions, assumptions = pinned, cancellation = cancellation,
-                    )) as? QuadraticOptimizationResult.WithIncumbent)?.incumbent?.sample
-                } else BacktrackSolver(space.conditionedProblem(context).bake()).minimize(
-                    objective, BacktrackParams(
-                        maxDecisions = budget.decisions, assumptions = pinned, cancellation = cancellation,
-                    ),
-                ).assignment
-            },
+        StreamingLinearOptimizer.build(
+            space, search, config,
+            backtrack = BacktrackParams(maxDecisions = budget.decisions, cancellation = cancellation),
+            seed = seed,
+            maximize = maximize,
+            rewards = rewards,
         )
     }
+
     /** Whether outcomes train a linear posterior, which keeps nothing per proposal. */
     val learnsLinearly: Boolean get() = linear != null
 
@@ -275,10 +263,6 @@ internal class OptimizerResource private constructor(
             put("values", values(space.coordinates, entries, sample.sample))
             put("objective", buildJsonObject { put("name", target); put("estimate", (linear?.predict(sample, context) ?: requireNotNull(forest).predict(sample, context)).let { if (it.isFinite()) JsonPrimitive(it) else JsonNull }) })
         }
-
-    override fun close() {
-        linearSession?.close()
-    }
 
     /** Reserve up to [count] forest trials under [given]; linear learning proposes through [sample]. */
     fun propose(given: JsonObject, count: Int, control: OperationControl): com.eignex.combo.bo.TrialBatch {
@@ -361,7 +345,7 @@ internal class OptimizerResource private constructor(
     private fun forestFor(): BayesianOptimizer =
         requireNotNull(forest) { "stored forest state does not match linear learning" }
 
-    private fun linearFor(): LinearTrialOptimizer =
+    private fun linearFor(): StreamingLinearOptimizer =
         requireNotNull(linear) { "stored linear state does not match forest learning" }
 
     /** Names of the native columns each pending trial in [state] pinned, keyed by trial id. */
