@@ -17,7 +17,7 @@ val ktorVersion = "3.6.0"
 
 // Combo's snapshot metadata pins its numerical dependencies. Its timestamped KMP root
 // redirects to the mutable JVM snapshot, so pin that platform module to the same build.
-val comboPin = "0.0.1-ci.51007654628.1-20261222.081142-1"
+val comboPin = "0.0.1-ci.51027849349.1-20261222.100759-1"
 
 dependencies {
     implementation("com.eignex:combo:$comboPin")
