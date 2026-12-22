@@ -1,6 +1,6 @@
 package com.eignex.server.model
 
-import com.eignex.combo.bandit.glm.LinearTrialOptimizerState
+import com.eignex.combo.bandit.glm.StreamingLinearOptimizerState
 import com.eignex.combo.bo.BayesianOptimizerState
 import com.eignex.kumulant.core.StatState
 import kotlinx.serialization.SerialName
@@ -36,5 +36,5 @@ sealed interface OptimizerState {
     /** Linear learning: its regression posterior and outcome statistic, with no history or proposals. */
     @Serializable
     @SerialName("linear")
-    data class Linear(val state: LinearTrialOptimizerState) : OptimizerState
+    data class Linear(val state: StreamingLinearOptimizerState) : OptimizerState
 }

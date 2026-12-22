@@ -1,6 +1,6 @@
 package com.eignex.server
 
-import com.eignex.combo.bandit.glm.LinearTrialOptimizerState
+import com.eignex.combo.bandit.glm.StreamingLinearOptimizerState
 import com.eignex.kumulant.schema.statStateModule
 import com.eignex.server.model.ModelState
 import com.eignex.server.model.OptimizerState
@@ -346,7 +346,7 @@ class CheckpointTest {
         assertTrue(forests.all { it.pending.isEmpty() })
         val linears = saved.map { (it[1] as OptimizerState.Linear).state }
         assertEquals(listOf(2L, 4L, 6L), linears.map { it.observations })
-        val shapes = linears.map { shape(stateJson.encodeToJsonElement(LinearTrialOptimizerState.serializer(), it)) }
+        val shapes = linears.map { shape(stateJson.encodeToJsonElement(StreamingLinearOptimizerState.serializer(), it)) }
         assertEquals(1, shapes.distinct().size)
     }
 
